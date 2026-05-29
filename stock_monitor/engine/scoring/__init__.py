@@ -1,1 +1,1 @@
-
+from stock_monitor.engine.scoring.composite import compute_composite
