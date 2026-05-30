@@ -128,3 +128,27 @@ def _add_meta(df, row):
     df["total_mv"] = row.get("total_mv")
     df["float_mv"] = row.get("float_mv")
     return df[[c for c in _OUTPUT_COLS if c in df.columns]]
+
+
+# Module-level convenience (backward-compatible)
+_source = AkshareSource()
+
+
+def get_stock_list():
+    return _source.get_stock_list()
+
+
+def fetch_all_kline():
+    return _source.fetch_all_kline()
+
+
+def update_kline(days=5):
+    return _source.update_kline(days)
+
+
+def codes():
+    return _source.codes()
+
+
+def get(code):
+    return _source.get(code)

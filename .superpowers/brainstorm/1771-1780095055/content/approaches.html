@@ -1,0 +1,154 @@
+<h2>三种重构方案对比</h2>
+<p class="subtitle">全面梳理大圣AI交易团队 · 从结构到细节</p>
+
+<div class="section">
+  <h3>方案 A · 清洁整理</h3>
+  <div class="pros-cons">
+    <div class="pros">
+      <h4>Pros</h4>
+      <ul>
+        <li>风险最低，不影响运行中功能</li>
+        <li>改动量最小，1-2天完成</li>
+        <li>保持现有命名和调用链不变</li>
+      </ul>
+    </div>
+    <div class="cons">
+      <h4>Cons</h4>
+      <ul>
+        <li>重复代码仍然存在</li>
+        <li>模块职责仍不清晰</li>
+        <li>结构性问题未根治</li>
+      </ul>
+    </div>
+  </div>
+  <pre style="background:#0d1117;border-radius:8px;padding:16px;font-size:11px;line-height:1.6;overflow-x:auto;margin-top:12px;">
+quant/                    # 保持现有结构
+  __init__.py
+  utils.py                # NEW: 提取 EMA/ATR/rolling window
+  config.py               # MOD: 统一配置 + .env加载
+  data/
+    base.py               # NEW: DataSource 抽象基类
+    akshare.py            # MOD: 实现接口
+    baostock.py           # MOD: 实现接口
+    qmt.py                # MOD: 实现接口
+  strategies/             # NEW: 聚拢策略逻辑
+    retreat.py            # MOD: 从 retreat_line 合并
+    main_wave.py          # 不变
+    chan.py               # 不变
+    ...
+pages/                    # 不变
+  修复 st.switch_page 导航
+  提取共享 CSS 到 theme.py
+  修复 QMT 重连 + 缓存
+  </pre>
+</div>
+
+<div class="section">
+  <h3>方案 B · 分层重构（推荐）</h3>
+  <div class="pros-cons">
+    <div class="pros">
+      <h4>Pros</h4>
+      <ul>
+        <li>职责边界清晰，每层独立测试</li>
+        <li>新策略/新数据源可即插即用</li>
+        <li>大幅减少代码重复</li>
+      </ul>
+    </div>
+    <div class="cons">
+      <h4>Cons</h4>
+      <ul>
+        <li>模块重命名需全局引用更新</li>
+        <li>3-5天工作量</li>
+        <li>需要细心迁移避免引入bug</li>
+      </ul>
+    </div>
+  </div>
+  <pre style="background:#0d1117;border-radius:8px;padding:16px;font-size:11px;line-height:1.6;overflow-x:auto;margin-top:12px;">
+stock_monitor/
+├── core/                  # 基础层 — 配置/日志/缓存/任务
+│   ├── config.py          # 统一配置 (dotenv + dataclass)
+│   ├── logging.py         # 日志系统
+│   ├── cache.py           # TTL缓存
+│   └── task_queue.py      # 异步任务
+│
+├── data/                  # 数据层 — 统一抽象
+│   ├── base.py            # DataSource 抽象类
+│   ├── akshare.py         # akshare 实现
+│   ├── baostock.py        # baostock 实现
+│   ├── qmt.py             # QMT 行情实现
+│   ├── qmt_export.py      # QMT导出工具
+│   ├── enrichment.py      # 元数据/行业/市值增强
+│   └── synthetic.py       # 测试合成数据
+│
+├── strategy/              # 策略层 — 每个策略独立包
+│   ├── base.py            # 策略抽象 + 信号Schema
+│   ├── retreat/           # 援军战法
+│   ├── main_wave/         # 主升浪
+│   ├── chan/              # 缠论
+│   ├── ultra/             # 超短8策略
+│   ├── fusion/            # 融合引擎
+│   └── templates/         # QMT代码模板
+│
+├── engine/                # 引擎层
+│   ├── backtest.py        # 回测引擎
+│   ├── screening.py       # 筛选管道
+│   ├── scoring.py         # 评分引擎
+│   ├── risk.py            # 风控
+│   └── live.py           # 实时监控
+│
+├── ml/                    # ML层 — Qlib/LightGBM
+│   ├── handler.py         # 特征处理器
+│   ├── trainer.py         # 训练循环
+│   ├── registry.py        # 模型注册
+│   └── converter.py       # Qlib格式转换
+│
+├── broker/                # 券商层 — QMT交易执行
+│   ├── executor.py        # 下单/撤单/持仓
+│   ├── notifier.py        # 飞书推送
+│   └── auto_trader.py     # 自动交易
+│
+├── ui/                    # UI层 — 共享组件
+│   ├── theme.py           # CSS主题
+│   ├── charts.py          # K线图/权益曲线
+│   ├── components.py      # 复用组件
+│   └── pages/             # Streamlit页面
+│
+└── main.py                # 入口
+  </pre>
+</div>
+
+<div class="section">
+  <h3>方案 C · 微服务化</h3>
+  <div class="pros-cons">
+    <div class="pros">
+      <h4>Pros</h4>
+      <ul>
+        <li>极致的模块隔离</li>
+        <li>可独立部署/扩展</li>
+        <li>最接近生产系统架构</li>
+      </ul>
+    </div>
+    <div class="cons">
+      <h4>Cons</h4>
+      <ul>
+        <li>严重过度设计 — 单用户本地运行</li>
+        <li>进程间通信增加延迟和复杂度</li>
+        <li>2周+工作量，收益不成比例</li>
+      </ul>
+    </div>
+  </div>
+  <pre style="background:#0d1117;border-radius:8px;padding:16px;font-size:11px;line-height:1.6;overflow-x:auto;margin-top:12px;">
+数据服务   行情服务   策略引擎   交易执行   Streamlit UI
+  │         │         │         │          │
+  └─────────┴────┬────┴─────────┘          │
+                 │                         │
+           消息总线 (Redis/NATS) ←─────────┘
+  </pre>
+</div>
+
+<div class="section">
+  <h3>推荐：方案 B — 分层重构</h3>
+  <p style="color:#aaa;font-size:14px;">
+  理由：用户选了大重构 + 全面梳理。方案A不够彻底，方案C过度设计。方案B建立的<strong>6层架构</strong>职责清晰、可独立测试、新策略即插即用，同时保持所有现有功能完整运行。
+  </p>
+</div>

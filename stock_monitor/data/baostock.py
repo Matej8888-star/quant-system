@@ -123,3 +123,23 @@ class BaostockSource(DataSource):
         """Get single stock DataFrame by code."""
         kline = load("kline_all_bs.pkl")
         return kline.get(code) if kline else None
+
+
+# Module-level convenience (backward-compatible)
+_source = BaostockSource()
+
+
+def get_stock_list():
+    return _source.get_stock_list()
+
+
+def fetch_all_kline():
+    return _source.fetch_all_kline()
+
+
+def codes():
+    return _source.codes()
+
+
+def get(code):
+    return _source.get(code)

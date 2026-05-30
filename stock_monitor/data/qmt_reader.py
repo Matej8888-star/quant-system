@@ -81,10 +81,31 @@ class QmtSource(DataSource):
         return data.get(code)
 
     def update_kline(self):
-        """Re-export from QMT to get latest days.
-
-        Returns to QMT's Python and re-run qmt_export.py.
-        """
+        """Re-export from QMT to get latest days."""
         print("To update data, run: ")
         print(r'  "D:/国金证券QMT交易端/bin.x64/python.exe" quant/qmt_export.py')
         print("  Then restart the app.")
+
+
+# Module-level convenience (backward-compatible with old quant.qmt_reader interface)
+_source = QmtSource()
+
+
+def get_stock_list():
+    return _source.get_stock_list()
+
+
+def fetch_all_kline():
+    return _source.fetch_all_kline()
+
+
+def codes():
+    return _source.codes()
+
+
+def get(code):
+    return _source.get(code)
+
+
+def update_kline():
+    return _source.update_kline()

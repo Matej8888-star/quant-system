@@ -1,0 +1,13 @@
+[theme]
+base="dark"
+primaryColor="#00ff88"
+backgroundColor="#0a0a0f"
+textColor="#c0c0c0"
+
+[server]
+maxUploadSize=50
+enableXsrfProtection=false
+headless=true
+
+[browser]
+gatherUsageStats=false
