@@ -66,17 +66,28 @@ def score_main_wave(df: pd.DataFrame, cfg=None) -> dict:
             dif_pos = dif_latest > 0
             dea_pos = dea_latest > 0
             bar_expanding = macd_bar_latest > macd_bar_prev
+            # Golden cross: DIF crossed above DEA recently (last 3 bars)
+            golden_cross = False
+            if len(valid_dif) >= 3 and len(dea_arr) >= 3:
+                for j in range(1, min(4, len(valid_dif))):
+                    if valid_dif[-j] > dea_arr[-j] and valid_dif[-j-1] <= dea_arr[-j-1]:
+                        golden_cross = True
+                        break
         else:
-            dif_pos = dea_pos = bar_expanding = False
+            dif_pos = dea_pos = bar_expanding = golden_cross = False
     else:
-        dif_pos = dea_pos = bar_expanding = False
+        dif_pos = dea_pos = bar_expanding = golden_cross = False
 
-    if dif_pos and dea_pos and bar_expanding:
+    if golden_cross and bar_expanding:
         score_macd = 20.0
+    elif dif_pos and dea_pos and bar_expanding:
+        score_macd = 18.0
+    elif golden_cross:
+        score_macd = 17.0
     elif dif_pos and dea_pos:
-        score_macd = 15.0
+        score_macd = 14.0
     elif dif_pos:
-        score_macd = 10.0
+        score_macd = 8.0
     else:
         score_macd = 0.0
 
@@ -127,7 +138,21 @@ def score_main_wave(df: pd.DataFrame, cfg=None) -> dict:
     if today_chg >= 0.095:
         score_kline += 3
 
-    score_kline = min(15.0, score_kline)
+    # Bearish reversal patterns (penalty)
+    # Long upper shadow: high rejection (upper shadow > 2x body and > 3%)
+    if upper_shadow > 0.03 and upper_shadow > body * 2 and today_chg < 0.03:
+        score_kline -= 4
+    # Doji: tiny body relative to range
+    total_range = (high[-1] - low[-1]) / close[-1] if close[-1] > 0 else 0
+    if body < 0.005 and total_range > 0.02:
+        score_kline -= 3
+    # Bearish engulfing: today down, body > yesterday body
+    if n >= 2 and today_chg < -0.02:
+        prev_body = abs(close[-2] - df["open"].values[-2]) / close[-2] if close[-2] > 0 else 0
+        if body > prev_body * 1.5:
+            score_kline -= 3
+
+    score_kline = max(0.0, min(15.0, score_kline))
 
     # ── 5. 趋势强度 (0-15分) ──
     if n >= 20:
@@ -135,8 +160,10 @@ def score_main_wave(df: pd.DataFrame, cfg=None) -> dict:
     else:
         ret_20d = 0
 
-    if ret_20d >= 30:
-        score_trend = 15.0
+    if ret_20d > 40:
+        score_trend = 10.0  # Overheated — penalty applied below
+    elif ret_20d >= 30:
+        score_trend = 14.0
     elif ret_20d >= 20:
         score_trend = 12.0
     elif ret_20d >= 10:
@@ -148,6 +175,10 @@ def score_main_wave(df: pd.DataFrame, cfg=None) -> dict:
     else:
         score_trend = 0.0
 
+    # Overheat penalty: 20d return > 40% is chasing mania
+    if ret_20d > 40:
+        score_trend = max(0, score_trend - int((ret_20d - 40) / 10))
+
     # 创60日新高加分
     if n >= 60 and close[-1] >= np.max(close[-61:-1]):
         score_trend = min(15.0, score_trend + 3)
@@ -156,7 +187,7 @@ def score_main_wave(df: pd.DataFrame, cfg=None) -> dict:
     score_sector = _score_sector(df, close, cfg)
 
     # ── 7. 资金流向 (0-10分) — 默认5分(中性) ──
-    score_fund = _score_fund_flow(df, close, volume, cfg)
+    score_fund = _score_fund_flow(df, close, high, low, volume, cfg)
 
     # Weighted total — normalize each dimension by its max so weights are comparable
     total = (
@@ -255,18 +286,13 @@ def _score_sector(df: pd.DataFrame, close: np.ndarray, cfg) -> float:
     return max(0.0, min(10.0, score))
 
 
-def _score_fund_flow(df: pd.DataFrame, close: np.ndarray, volume: np.ndarray, cfg) -> float:
-    """Score fund flow (0-10) using volume-price relationship as proxy.
-
-    Uses Money Flow Index concepts:
-    - Positive when volume accompanies price increases
-    - Negative when volume accompanies price decreases
-    """
+def _score_fund_flow(df: pd.DataFrame, close: np.ndarray, high: np.ndarray, low: np.ndarray, volume: np.ndarray, cfg) -> float:
+    """Score fund flow (0-10) using volume-price relationship as proxy."""
     n = len(close)
     if n < 20:
         return 5.0
 
-    typical = (close + close) / 2  # Simplified: no high/low in this context
+    typical = (high + low + close) / 3  # True typical price
     money_flow = typical * volume
 
     positive_flow = 0.0

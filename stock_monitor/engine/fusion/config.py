@@ -39,8 +39,8 @@ class FusionConfig:
     w_fund_flow: float = 10.0         # 资金流向 敏感:低 【新增】
     # 总计: 120分
 
-    main_wave_buy_threshold: float = 60.0   # 主升浪买入阈值
-    main_wave_sell_threshold: float = 40.0  # 卖出阈值
+    main_wave_buy_threshold: float = 40.0   # 主升浪买入阈值 (v1.1: 60->40, backtest-optimized)
+    main_wave_sell_threshold: float = 30.0  # 卖出阈值 (v1.1: 40->30, wider band)
 
     # ── 援军战法 ──
     retreat_lookback: int = 3          # 前N日内有涨停
@@ -65,12 +65,12 @@ class FusionConfig:
     # ── 风控 ──
     max_single_pos: float = 0.20       # 单票上限
     max_total_pos: float = 0.80        # 总仓上限
-    stop_loss: float = -0.05           # 止损-5%
+    stop_loss: float = -0.07           # 止损-7% (v1.1: 5%->7%, grid-optimized)
     take_profit: float = 0.15          # 止盈+15%
     max_daily_loss: float = -0.03      # 日最大亏损-3%
     index_drop_pause: float = -0.02    # 大盘跌>2%暂停开仓
     max_positions: int = 4             # 最大持仓数
-    max_daily_orders: int = 2          # 单日最大开仓
+    max_daily_orders: int = 3          # 单日最大开仓 (v1.1: 2->3)
 
     # ── 情绪调节 ──
     ice_bonus: float = 0.10            # 冰点期+10%仓位
