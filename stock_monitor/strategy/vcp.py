@@ -47,6 +47,13 @@ class VCPConfig:
     # Options: 'signal_close', 'next_open', 'next_close', 'first_red_day'
     entry_mode: str = 'next_open'
 
+    # Exit strategy (v1.3: partial take-profit, backtest-optimized)
+    # Sell 1/3 at +t1%, 1/3 at +t2%, last 1/3 with trailing stop
+    partial_t1: float = 0.15        # first take-profit target
+    partial_t2: float = 0.30        # second take-profit target
+    partial_trail: float = 0.10     # trailing stop for remaining 1/3
+    max_hold: int = 30              # max holding days
+
 
 DEFAULT_VCP_CONFIG = VCPConfig()
 
@@ -321,3 +328,59 @@ def get_entry_price(df: pd.DataFrame, signal_idx: int, mode: str = 'next_open') 
         return None  # No red day within 3 days — signal invalidated
 
     return None
+
+
+# ── Exit Strategy (Partial Take-Profit) ──
+
+def simulate_partial_exit(df, entry_idx, entry_px, cfg=None):
+    """Simulate partial take-profit exit.
+
+    Returns: total_pnl (as fraction), max_favorable, exit_day, hold_days
+    """
+    cfg = cfg or DEFAULT_VCP_CONFIG
+    n = len(df)
+    close = df['close'].values
+    high = df['high'].values
+    low = df['low'].values
+
+    # Initial stop
+    hist = df.iloc[max(0, entry_idx-20):entry_idx+1]
+    if len(hist) >= 14:
+        h, l, c = hist['high'].values, hist['low'].values, hist['close'].values
+        tr = [max(h[i]-l[i], abs(h[i]-c[i-1]), abs(l[i]-c[i-1])) for i in range(1, len(h))]
+        atr = np.mean(tr[-14:])
+        init_stop = entry_px - atr * 2.5
+    else:
+        init_stop = entry_px * 0.92
+
+    stop = max(init_stop, entry_px * 0.92)
+    highest = entry_px
+    sold_t1, sold_t2 = False, False
+    pnl_parts = []
+
+    for j in range(1, min(cfg.max_hold+1, n - entry_idx)):
+        idx = entry_idx + j
+        if high[idx] > highest:
+            highest = high[idx]
+
+        if not sold_t1 and high[idx] >= entry_px * (1 + cfg.partial_t1):
+            pnl_parts.append(cfg.partial_t1 / 3)
+            sold_t1 = True
+
+        if not sold_t2 and high[idx] >= entry_px * (1 + cfg.partial_t2):
+            pnl_parts.append(cfg.partial_t2 / 3)
+            sold_t2 = True
+
+        trail_stop = highest * (1 - cfg.partial_trail)
+        current_stop = max(stop, trail_stop)
+        if low[idx] <= current_stop:
+            remaining_pnl = (current_stop - entry_px) / entry_px / 3
+            pnl_parts.append(remaining_pnl)
+            return sum(pnl_parts), j
+
+    # Time stop
+    last_idx = min(entry_idx + cfg.max_hold, n - 1)
+    remaining_frac = 1.0 - (1/3 if sold_t1 else 0) - (1/3 if sold_t2 else 0)
+    remaining_pnl = (close[last_idx] - entry_px) / entry_px * remaining_frac
+    pnl_parts.append(remaining_pnl)
+    return sum(pnl_parts), cfg.max_hold
