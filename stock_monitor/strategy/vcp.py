@@ -47,12 +47,12 @@ class VCPConfig:
     # Options: 'signal_close', 'next_open', 'next_close', 'first_red_day'
     entry_mode: str = 'next_open'
 
-    # Exit strategy (v1.3: partial take-profit, backtest-optimized)
+    # Exit strategy (v1.4: corrected partial take-profit, grid-optimized)
     # Sell 1/3 at +t1%, 1/3 at +t2%, last 1/3 with trailing stop
-    partial_t1: float = 0.15        # first take-profit target
-    partial_t2: float = 0.30        # second take-profit target
-    partial_trail: float = 0.10     # trailing stop for remaining 1/3
-    max_hold: int = 30              # max holding days
+    partial_t1: float = 0.08        # first take-profit (v1.4: 15%->8%, grid-optimized)
+    partial_t2: float = 0.25        # second take-profit (v1.4: 30%->25%)
+    partial_trail: float = 0.15     # trailing stop (v1.4: 10%->15%, needs to be wide)
+    max_hold: int = 35              # max holding days (v1.4: 30->35)
 
 
 DEFAULT_VCP_CONFIG = VCPConfig()
@@ -374,7 +374,8 @@ def simulate_partial_exit(df, entry_idx, entry_px, cfg=None):
         trail_stop = highest * (1 - cfg.partial_trail)
         current_stop = max(stop, trail_stop)
         if low[idx] <= current_stop:
-            remaining_pnl = (current_stop - entry_px) / entry_px / 3
+            remaining_frac = 1.0 - (1/3 if sold_t1 else 0) - (1/3 if sold_t2 else 0)
+            remaining_pnl = (current_stop - entry_px) / entry_px * remaining_frac
             pnl_parts.append(remaining_pnl)
             return sum(pnl_parts), j
 
