@@ -1,7 +1,7 @@
-"""Retreat strategy — limit-up pullback confirmation.
+"""龙回潮 — limit-up pullback recovery strategy.
 
-Core: Stock hits limit-up, pulls back on shrinking volume, finds support,
-then re-enters. Combined with VCP for multi-signal confirmation.
+Core: Stock hits limit-up (dragon), pulls back on shrinking volume (retreat),
+finds support, then recovers (return). Grid-optimized v2.0.
 """
 import numpy as np
 import pandas as pd
@@ -28,12 +28,15 @@ class RetreatConfig:
     entry_gain_min: float = 0.0        # Entry day must have positive gain
     entry_vol_ratio: float = 1.2       # Entry day vol > recent avg * ratio
 
-    # Exit (v1.1: grid-optimized — 2-batch 5/8%, trail 10%, 8d max)
+    # Exit (v2.0: full grid-optimized — 2-batch 5/12%, trail 12%, 10d)
     stop_loss: float = -0.05
     take_profit_t1: float = 0.05     # First target (sell 50%)
-    take_profit_t2: float = 0.08     # Second target (sell 50%)
-    trail_pct: float = 0.10          # Trailing stop width
-    max_hold: int = 8                # Max holding days
+    take_profit_t2: float = 0.12     # Second target (sell 50%) — v2.0: 8%->12%
+    trail_pct: float = 0.12          # Trailing stop — v2.0: 10%->12%
+    max_hold: int = 10               # Max holding — v2.0: 8->10d
+
+    # Signal filter (v2.0: score filter strongly improves PF)
+    min_score_filter: int = 70       # Minimum signal score — v2.0: 50->70
 
 
 DEFAULT_RETREAT_CONFIG = RetreatConfig()
