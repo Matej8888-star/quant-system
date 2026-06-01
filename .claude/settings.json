@@ -55,7 +55,16 @@
       "Bash(git config *)",
       "Bash(mkdir -p \"d:/stock-monitor/docs/superpowers/specs\")",
       "Bash(git init *)",
-      "Bash(python -c \"from stock_monitor.core.config import ROOT; from stock_monitor.core.logger import syslog; from stock_monitor.core.cache import cache; from stock_monitor.core.tasks import runner; print\\('Core layer OK'\\)\")"
+      "Bash(python -c \"from stock_monitor.core.config import ROOT; from stock_monitor.core.logger import syslog; from stock_monitor.core.cache import cache; from stock_monitor.core.tasks import runner; print\\('Core layer OK'\\)\")",
+      "Bash(python scripts/three_dim_backtest.py)",
+      "Bash(PYTHONPATH=. python -c ' *)",
+      "Bash(PYTHONPATH=. python scripts/vcp_full_grid.py)",
+      "Bash(PYTHONPATH=. python scripts/vcp_exit_optimize.py)",
+      "Bash(PYTHONPATH=. python scripts/vcp_exit_final.py)",
+      "Bash(PYTHONPATH=. python -c \"from stock_monitor.strategy.vcp import VCPConfig, simulate_partial_exit; c=VCPConfig\\(\\); print\\(f'VCP v1.4 OK: t1={c.partial_t1} t2={c.partial_t2} trail={c.partial_trail} hold={c.max_hold}'\\)\")",
+      "Bash(PYTHONPATH=. python)",
+      "Bash(PYTHONPATH=. python scripts/vcp_advanced.py)",
+      "Bash(PYTHONPATH=. python -c \"from stock_monitor.strategy.vcp import VCPConfig; c=VCPConfig\\(\\); print\\(f'VCP reverted: cup={c.cup_drop_min}-{c.cup_drop_max} t1={c.partial_t1} t2={c.partial_t2}'\\)\")"
     ],
     "additionalDirectories": [
       "C:\\Users\\Administrator\\.ssh",
