@@ -124,7 +124,7 @@ class LivePipeline:
                     sub = df.iloc[:i+1]
                     try:
                         r = detect_vcp(sub, cfg)
-                        if r and r['score'] >= 40 and r['contractions'] >= 1:
+                        if r and r['score'] >= 30 and r['contractions'] >= 1:
                             ep = r['entry_price']
                             mcap = float(ep * fv / 1e8) if fv > 0 else 0
                             if mcap < 10: continue
@@ -174,7 +174,7 @@ class LivePipeline:
                     sub = df.iloc[:i+1]
                     try:
                         r = detect_retreat_signal(sub, cfg)
-                        if r and r['score'] >= 50:
+                        if r and r['score'] >= cfg.min_score_filter:
                             lu = r.get('limit_up', {})
                             pb = r.get('pullback', {})
                             key = (code, lu.get('limit_up_date', ''))
