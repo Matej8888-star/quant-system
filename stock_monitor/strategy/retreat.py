@@ -127,7 +127,7 @@ def check_retreat_pullback(df: pd.DataFrame, limit_up: dict,
         'current_price': round(float(current), 3),
         'entry_price': round(float(current), 3),
         'stop_loss': round(float(current * (1 + cfg.stop_loss)), 3),
-        'target': round(float(current * (1 + cfg.take_profit)), 3),
+        'target': round(float(current * (1 + cfg.take_profit_t2)), 3),
     }
 
 
