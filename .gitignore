@@ -31,3 +31,9 @@ results/
 Thumbs.db
 *.exe
 *.zip
+quant/cache/
+qlib_data/
+models/
+mlruns/
+data/limit_up/
+.venv/
