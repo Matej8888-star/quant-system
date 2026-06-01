@@ -64,7 +64,19 @@
       "Bash(PYTHONPATH=. python -c \"from stock_monitor.strategy.vcp import VCPConfig, simulate_partial_exit; c=VCPConfig\\(\\); print\\(f'VCP v1.4 OK: t1={c.partial_t1} t2={c.partial_t2} trail={c.partial_trail} hold={c.max_hold}'\\)\")",
       "Bash(PYTHONPATH=. python)",
       "Bash(PYTHONPATH=. python scripts/vcp_advanced.py)",
-      "Bash(PYTHONPATH=. python -c \"from stock_monitor.strategy.vcp import VCPConfig; c=VCPConfig\\(\\); print\\(f'VCP reverted: cup={c.cup_drop_min}-{c.cup_drop_max} t1={c.partial_t1} t2={c.partial_t2}'\\)\")"
+      "Bash(PYTHONPATH=. python -c \"from stock_monitor.strategy.vcp import VCPConfig; c=VCPConfig\\(\\); print\\(f'VCP reverted: cup={c.cup_drop_min}-{c.cup_drop_max} t1={c.partial_t1} t2={c.partial_t2}'\\)\")",
+      "Bash(PYTHONPATH=. python scripts/vcp_scanner.py --save --top 10 --min-score 40)",
+      "Bash(PYTHONPATH=. python scripts/vcp_scanner.py --save --top 10 --min-score 25)",
+      "Bash(PYTHONPATH=. python scripts/vcp_scanner.py --save --top 15 --min-score 30)",
+      "Bash(PYTHONPATH=. python scripts/vcp_scanner.py --save --top 15 --min-score 25)",
+      "Bash(PYTHONPATH=. python scripts/vcp_profit_report.py)",
+      "Bash(python scripts/download_vcp_minute.py --from-scan --period 5m --months 3)",
+      "Bash(python scripts/vcp_signal_track.py)",
+      "Bash(PYTHONPATH=. python scripts/vcp_multifactor.py)",
+      "Bash(PYTHONPATH=. python scripts/vcp_multifactor_fast.py)",
+      "Bash(PYTHONPATH=. python scripts/vcp_backtest_1year.py)",
+      "Bash(python scripts/download_limit_up.py --today)",
+      "Bash(python scripts/download_limit_up.py --last-days 90)"
     ],
     "additionalDirectories": [
       "C:\\Users\\Administrator\\.ssh",
