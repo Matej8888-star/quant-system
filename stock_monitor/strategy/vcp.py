@@ -54,6 +54,16 @@ class VCPConfig:
     partial_trail: float = 0.15     # trailing stop (v1.4: 10%->15%, needs to be wide)
     max_hold: int = 35              # max holding days (v1.4: 30->35)
 
+    # Position sizing (v2.0: soft D1-based sizing)
+    soft_sizing: bool = True         # Use D1 return to scale position
+    soft_sizing_min: float = 0.3     # Min position multiplier (D1 ret very negative)
+    soft_sizing_max: float = 2.0     # Max position multiplier (D1 ret very positive)
+
+    # Signal filtering (v2.0: relaxed for higher density)
+    min_contractions_filter: int = 1  # Min contractions post-detection
+    min_cup_drop_filter: float = 0.15 # Min cup drop post-detection
+    min_vol_decline_filter: float = 0.15  # Min vol decline post-detection
+
 
 DEFAULT_VCP_CONFIG = VCPConfig()
 
