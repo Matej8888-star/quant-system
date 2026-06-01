@@ -43,6 +43,10 @@ class VCPConfig:
     min_price: float = 10.0
     min_avg_volume: float = 1_000_000
 
+    # Entry timing (v1.2: backtest-optimized, T+1 open is best)
+    # Options: 'signal_close', 'next_open', 'next_close', 'first_red_day'
+    entry_mode: str = 'next_open'
+
 
 DEFAULT_VCP_CONFIG = VCPConfig()
 
@@ -258,5 +262,62 @@ def detect_vcp(df: pd.DataFrame, cfg: VCPConfig | None = None) -> dict | None:
         'vol_ratio': round(float(vol_ratio), 2),
         'rsi_bottom': round(float(rsi_at_bottom), 1),
         'score': score,
-        'entry_price': round(float(close[-1]), 3),
+        'entry_price': round(float(close[-1]), 3),  # Signal bar close (reference)
     }
+
+
+# ── Entry Timing ──
+
+def get_entry_price(df: pd.DataFrame, signal_idx: int, mode: str = 'next_open') -> dict | None:
+    """Determine actual entry price and date based on timing mode.
+
+    Args:
+        df: full kline DataFrame
+        signal_idx: index of the signal bar in df
+        mode: 'signal_close', 'next_open', 'next_close', 'first_red_day'
+
+    Returns: {'entry_idx': int, 'entry_price': float, 'entry_date': str} or None
+    """
+    n = len(df)
+    if signal_idx >= n - 2:
+        return None
+
+    close = df['close'].values
+    open_p = df['open'].values
+    signal_close = close[signal_idx]
+
+    if mode == 'signal_close':
+        return {
+            'entry_idx': signal_idx,
+            'entry_price': round(float(signal_close), 3),
+            'entry_date': str(df['date'].iloc[signal_idx]),
+        }
+
+    elif mode == 'next_open':
+        return {
+            'entry_idx': signal_idx + 1,
+            'entry_price': round(float(open_p[signal_idx + 1]), 3),
+            'entry_date': str(df['date'].iloc[signal_idx + 1]),
+        }
+
+    elif mode == 'next_close':
+        return {
+            'entry_idx': signal_idx + 1,
+            'entry_price': round(float(close[signal_idx + 1]), 3),
+            'entry_date': str(df['date'].iloc[signal_idx + 1]),
+        }
+
+    elif mode == 'first_red_day':
+        for j in range(1, 4):
+            if signal_idx + j >= n:
+                break
+            if close[signal_idx + j] < close[signal_idx + j - 1]:
+                if close[signal_idx + j] >= signal_close * 0.95:
+                    return {
+                        'entry_idx': signal_idx + j,
+                        'entry_price': round(float(close[signal_idx + j]), 3),
+                        'entry_date': str(df['date'].iloc[signal_idx + j]),
+                    }
+        return None  # No red day within 3 days — signal invalidated
+
+    return None
