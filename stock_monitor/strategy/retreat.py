@@ -28,10 +28,12 @@ class RetreatConfig:
     entry_gain_min: float = 0.0        # Entry day must have positive gain
     entry_vol_ratio: float = 1.2       # Entry day vol > recent avg * ratio
 
-    # Exit
+    # Exit (v1.1: grid-optimized — 2-batch 5/8%, trail 10%, 8d max)
     stop_loss: float = -0.05
-    take_profit: float = 0.12
-    max_hold: int = 10
+    take_profit_t1: float = 0.05     # First target (sell 50%)
+    take_profit_t2: float = 0.08     # Second target (sell 50%)
+    trail_pct: float = 0.10          # Trailing stop width
+    max_hold: int = 8                # Max holding days
 
 
 DEFAULT_RETREAT_CONFIG = RetreatConfig()
