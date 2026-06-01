@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: liangjia-gongzhen
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scripts/feishu_bot_cloud.py --port $PORT
+    envVars:
+      - key: FEISHU_APP_ID
+        value: cli_aa9720cb00389bc9
+      - key: FEISHU_APP_SECRET
+        value: AQgHnbC5NoKz18HhEINgEdmU13dstRy0
+      - key: PYTHON_VERSION
+        value: "3.10"

@@ -79,7 +79,18 @@
       "Bash(python scripts/download_limit_up.py --last-days 90)",
       "Bash(PYTHONPATH=. python scripts/vcp_intraday_monitor.py --codes 300300 --once)",
       "Bash(python -c \"from stock_monitor.broker.config import FEISHU_WEBHOOK; print\\(f'Webhook: {FEISHU_WEBHOOK[:30]}...' if FEISHU_WEBHOOK else 'NOT CONFIGURED'\\)\")",
-      "Bash(git tag *)"
+      "Bash(git tag *)",
+      "Bash(start /B python scripts/feishu_bot.py --port 8080)",
+      "Bash(curl -s http://localhost:8080/health)",
+      "Bash(python scripts/feishu_bot.py --port 8080)",
+      "Bash(where ngrok *)",
+      "Bash(curl -s https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip -o ngrok.zip)",
+      "Bash(unzip -o ngrok.zip)",
+      "Bash(ngrok.exe version *)",
+      "Bash(./ngrok.exe version *)",
+      "Bash(./ngrok.exe http *)",
+      "Bash(curl -s http://localhost:4040/api/tunnels)",
+      "Bash(python -c \"import sys,json;d=json.load\\(sys.stdin\\);print\\(d['tunnels'][0]['public_url']\\)\")"
     ],
     "additionalDirectories": [
       "C:\\Users\\Administrator\\.ssh",
