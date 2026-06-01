@@ -252,13 +252,63 @@ class LivePipeline:
         for code in triggered:
             self.pool.pop(code, None)
 
+    # ── Daily cache update ──
+    def update_daily_cache(self):
+        """Update kline cache with latest QMT daily data."""
+        try:
+            import pickle
+            cache_path = PROJECT / "quant" / "cache" / "kline_all_qmt.pkl"
+            if not cache_path.exists(): return False
+
+            with open(cache_path, 'rb') as f:
+                all_data = pickle.load(f)
+
+            today = datetime.now().strftime("%Y%m%d")
+            codes = list(all_data.keys())
+            qcodes = []
+            for c in codes:
+                qcodes.append(f"{c}.SH" if c.startswith(("6", "5")) else f"{c}.SZ")
+
+            updated = 0
+            for code, qc in zip(codes, qcodes):
+                try:
+                    xtdata.download_history_data(qc, "1d", today, today)
+                    raw = xtdata.get_market_data(["close","high","low","open","volume"], [qc], "1d", today, today, fill_data=True)
+                    if "close" not in raw or qc not in raw["close"].index: continue
+
+                    df = all_data[code]
+                    df['date'] = df['date'].astype(str)
+                    new_dates = list(raw["close"].columns)
+                    for di, d in enumerate(new_dates):
+                        if d not in df['date'].values:
+                            row = {"date": d, "code": code}
+                            for f in ["open","high","low","close","volume"]:
+                                if f in raw and qc in raw[f].index:
+                                    row[f] = float(raw[f].loc[qc].iloc[di])
+                            if "close" in row and not np.isnan(row["close"]):
+                                df.loc[len(df)] = row
+                                updated += 1
+                except: pass
+
+            with open(cache_path, 'wb') as f:
+                pickle.dump(all_data, f)
+            return True
+        except Exception as e:
+            self.log(f"Cache update error: {e}")
+            return False
+
     # ── Main loop ──
     def run(self):
         xtdata.connect()
         self.log("Live Pipeline started")
-        self.log(f"QMT connected | Scan every 5min | Monitor every 30s")
+
+        # Update cache at start
+        self.log("Updating daily cache...")
+        self.update_daily_cache()
+        self.log(f"Cache updated. Scan every 5min | Monitor every 30s")
 
         last_scan = 0
+        cache_updated_today = True
         SCAN_INTERVAL = 300  # 5 minutes
         MONITOR_INTERVAL = 30  # 30 seconds
 
@@ -270,6 +320,11 @@ class LivePipeline:
                 time.sleep(60)
                 continue
             if now.hour < 9 or (now.hour == 9 and now.minute < 25):
+                # Before market: update cache once
+                if not cache_updated_today:
+                    self.log("Pre-market cache update...")
+                    self.update_daily_cache()
+                    cache_updated_today = True
                 time.sleep(60)
                 continue
             if now.hour >= 15 and now.minute > 1:
