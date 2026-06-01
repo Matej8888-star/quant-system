@@ -92,9 +92,9 @@ class LivePipeline:
         except Exception:
             pass
 
-    # ── VCP Scanner ──
-    def scan_vcp(self):
-        """Scan all stocks for VCP signals. Returns list of new signals."""
+    # ── VCP + Retreat Scanner ──
+    def scan_all(self):
+        """Scan all stocks for VCP + Retreat signals. Returns (vcp_signals, retreat_signals)."""
         try:
             from stock_monitor.strategy.vcp import detect_vcp, VCPConfig
             import pickle
@@ -144,10 +144,88 @@ class LivePipeline:
                             break  # One signal per stock per scan
                     except: pass
 
-            return new_signals
+            return new_signals, []
         except Exception as e:
             self.log(f"Scan error: {e}")
+            return [], []
+
+    def scan_retreat(self):
+        """Scan for Retreat signals (limit-up pullback). Short-term, 2-8 day hold."""
+        try:
+            from stock_monitor.strategy.retreat import detect_retreat_signal, RetreatConfig
+            import pickle
+            with open('quant/cache/kline_all_qmt.pkl', 'rb') as f: all_data = pickle.load(f)
+            with open('quant/cache/stock_meta.pkl', 'rb') as f: meta = pickle.load(f)
+
+            cfg = RetreatConfig()
+            signals = []
+            seen = set()
+
+            for code, df in all_data.items():
+                if code in self.pool: continue
+                if len(df) < 150: continue
+                df = df.copy(); df['date'] = df['date'].astype(str)
+                df = df.tail(200).reset_index(drop=True)
+                if len(df) < 50: continue
+                m = meta.get(code, {})
+                n = len(df)
+
+                for i in range(max(30, n-20), n, 3):
+                    sub = df.iloc[:i+1]
+                    try:
+                        r = detect_retreat_signal(sub, cfg)
+                        if r and r['score'] >= 50:
+                            lu = r.get('limit_up', {})
+                            pb = r.get('pullback', {})
+                            key = (code, lu.get('limit_up_date', ''))
+                            if key in seen: continue
+                            seen.add(key)
+                            signals.append({
+                                'code': code, 'name': m.get('name', ''),
+                                'type': 'Retreat', 'score': r['score'],
+                                'entry_price': pb.get('entry_price', r.get('entry_price', 0)),
+                                'limit_up_date': lu.get('limit_up_date', '')[:10],
+                                'limit_up_gain': lu.get('limit_up_gain', 0),
+                                'pullback_pct': pb.get('pullback_pct', 0),
+                                'pullback_days': pb.get('pullback_days', 0),
+                                'signal_date': str(df['date'].iloc[i]),
+                            })
+                    except: pass
+            return signals
+        except Exception as e:
+            self.log(f"Retreat scan error: {e}")
             return []
+
+    def push_retreat_signals(self, signals):
+        """Push Retreat signals to Feishu (ready to enter, no intraday wait)."""
+        try:
+            token = self.get_token()
+            cf = PROJECT / "data" / "feishu_chat.json"
+            if not cf.exists(): return
+            chat = json.loads(cf.read_text(encoding="utf-8"))
+
+            for sig in signals[:5]:
+                ep = sig['entry_price']
+                stop = ep * 0.94
+                card = json.dumps({
+                    "config": {"wide_screen_mode": True},
+                    "header": {"title": {"tag": "plain_text", "content": "🏰 涨停回踩入场信号"}, "template": "indigo"},
+                    "elements": [{"tag": "div", "text": {"tag": "lark_md", "content": (
+                        f"**{sig['code']} {sig['name']}** | Score:{sig['score']:.0f}\n\n"
+                        f"涨停日: {sig.get('limit_up_date','?')} +{sig.get('limit_up_gain',0):.1f}%\n"
+                        f"回踩幅度: -{sig.get('pullback_pct',0):.1f}% | 缩量回踩\n"
+                        f"💰 入场: **{ep:.2f}** | 🛑 止损: {stop:.2f}\n"
+                        f"🎯 T1 +5%: {ep*1.05:.2f} | T2 +8%: {ep*1.08:.2f}"
+                    )}}],
+                })
+                requests.post(
+                    "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id",
+                    headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                    json={"receive_id": chat["chat_id"], "msg_type": "interactive", "content": card},
+                    timeout=10,
+                )
+        except Exception as e:
+            self.log(f"Retreat push error: {e}")
 
     # ── Intraday monitor ──
     def add_to_pool(self, signals):
@@ -333,10 +411,19 @@ class LivePipeline:
 
             # Periodic scan
             if time.time() - last_scan > SCAN_INTERVAL:
-                new = self.scan_vcp()
-                if new:
-                    self.log(f"Scan: {len(new)} new VCP signals found")
-                    self.add_to_pool(new)
+                vcp_sigs, _ = self.scan_vcp()
+                retreat_sigs = self.scan_retreat()
+
+                # VCP -> add to intraday monitor pool
+                if vcp_sigs:
+                    self.log(f"VCP: {len(vcp_sigs)} new signals")
+                    self.add_to_pool(vcp_sigs)
+
+                # Retreat -> push immediately (already at entry point)
+                if retreat_sigs:
+                    self.log(f"Retreat: {len(retreat_sigs)} new signals")
+                    self.push_retreat_signals(retreat_sigs)
+
                 last_scan = time.time()
                 self.scan_count += 1
 
