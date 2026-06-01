@@ -76,7 +76,9 @@
       "Bash(PYTHONPATH=. python scripts/vcp_multifactor_fast.py)",
       "Bash(PYTHONPATH=. python scripts/vcp_backtest_1year.py)",
       "Bash(python scripts/download_limit_up.py --today)",
-      "Bash(python scripts/download_limit_up.py --last-days 90)"
+      "Bash(python scripts/download_limit_up.py --last-days 90)",
+      "Bash(PYTHONPATH=. python scripts/vcp_intraday_monitor.py --codes 300300 --once)",
+      "Bash(python -c \"from stock_monitor.broker.config import FEISHU_WEBHOOK; print\\(f'Webhook: {FEISHU_WEBHOOK[:30]}...' if FEISHU_WEBHOOK else 'NOT CONFIGURED'\\)\")"
     ],
     "additionalDirectories": [
       "C:\\Users\\Administrator\\.ssh",

@@ -237,20 +237,30 @@ class IntradayBreakoutMonitor:
             time.sleep(interval)
 
     def _alert(self, sig: dict):
-        """Print alert and save to file."""
+        """Print alert, send Feishu, save to file."""
+        entry = sig['entry_price']
+        stop = sig['stop_loss']
+        t1 = sig['t1_target']
+        t2 = sig['t2_target']
+        stop_pct = (1 - stop / entry) * 100
+
+        # Console
         print(f"\n{'='*60}")
         print(f">>> INTRADAY BREAKOUT SIGNAL <<<")
         print(f"{'='*60}")
         print(f"  Code:       {sig['code']}")
         print(f"  Time:       {sig['time']}")
-        print(f"  Entry:      {sig['entry_price']:.2f} (buy at market)")
-        print(f"  Stop loss:  {sig['stop_loss']:.2f} (-{(1-sig['stop_loss']/sig['entry_price'])*100:.1f}%)")
-        print(f"  T1 +8%:     {sig['t1_target']:.2f} (sell 1/3)")
-        print(f"  T2 +25%:    {sig['t2_target']:.2f} (sell 1/3)")
+        print(f"  Entry:      {entry:.2f} (buy at market)")
+        print(f"  Stop loss:  {stop:.2f} (-{stop_pct:.1f}%)")
+        print(f"  T1 +8%:     {t1:.2f} (sell 1/3)")
+        print(f"  T2 +25%:    {t2:.2f} (sell 1/3)")
         print(f"  Trail:      -15% from peak (remaining 1/3)")
         print(f"  Gain:       {sig['gain_pct']:+.2f}%")
         print(f"  Vol ratio:  {sig['vol_ratio']:.2f}x")
         print(f"{'='*60}\n")
+
+        # Feishu notification
+        self._send_feishu(sig)
 
         # Save to signals file
         sig_file = PROJECT / "results" / "vcp" / "intraday_signals.json"
@@ -263,6 +273,61 @@ class IntradayBreakoutMonitor:
                 pass
         existing.append(sig)
         sig_file.write_text(json.dumps(existing, ensure_ascii=False, indent=2, default=str), encoding='utf-8')
+
+    def _send_feishu(self, sig: dict):
+        """Send breakout alert to Feishu webhook."""
+        try:
+            from stock_monitor.broker.config import FEISHU_WEBHOOK
+            import requests
+
+            if not FEISHU_WEBHOOK:
+                return
+
+            entry = sig['entry_price']
+            stop = sig['stop_loss']
+            t1 = sig['t1_target']
+            t2 = sig['t2_target']
+
+            card = {
+                "msg_type": "interactive",
+                "card": {
+                    "header": {
+                        "title": {"tag": "plain_text", "content": "🚀 VCP 盘中突破信号"},
+                        "template": "red",
+                    },
+                    "elements": [
+                        {
+                            "tag": "div",
+                            "text": {
+                                "tag": "lark_md",
+                                "content": (
+                                    f"**{sig['code']}** 盘中放量突破！\n\n"
+                                    f"⏰ 触发时间：**{sig['time']}**\n"
+                                    f"📈 涨幅：**{sig['gain_pct']:+.2f}%** | 量比：**{sig['vol_ratio']:.2f}x**\n\n"
+                                    f"💰 入场价：**{entry:.2f}**（市价买入）\n"
+                                    f"🛑 止损：**{stop:.2f}**（-{round((1-stop/entry)*100,1)}%）\n"
+                                    f"🎯 T1 +8%：**{t1:.2f}**（卖出 1/3）\n"
+                                    f"🎯 T2 +25%：**{t2:.2f}**（卖出 1/3）\n"
+                                    f"📐 剩余 1/3：移动止盈 -15%"
+                                ),
+                            },
+                        },
+                        {"tag": "hr"},
+                        {
+                            "tag": "note",
+                            "elements": [{"tag": "plain_text", "content": "VCP v2.0 分时突破监控 | 自动信号"}],
+                        },
+                    ],
+                },
+            }
+
+            resp = requests.post(FEISHU_WEBHOOK, json=card, timeout=10)
+            if resp.status_code == 200:
+                print(f"  [Feishu] Alert sent OK")
+            else:
+                print(f"  [Feishu] Send failed: {resp.status_code}")
+        except Exception as e:
+            print(f"  [Feishu] Error: {e}")
 
 
 def get_vcp_monitor_codes() -> list[str]:
