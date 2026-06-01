@@ -189,6 +189,16 @@ def score_main_wave(df: pd.DataFrame, cfg=None) -> dict:
     # ── 7. 资金流向 (0-10分) — 默认5分(中性) ──
     score_fund = _score_fund_flow(df, close, high, low, volume, cfg)
 
+    # ── 8. VCP供给枯竭 (0-15分) v2.0: fusion-integrated ──
+    try:
+        from stock_monitor.strategy.vcp import score_vcp_quality
+        vcp_result = score_vcp_quality(df)
+        score_vcp = vcp_result['score']
+        has_vcp = vcp_result['has_vcp']
+    except Exception:
+        score_vcp = 0
+        has_vcp = False
+
     # Weighted total — normalize each dimension by its max so weights are comparable
     total = (
         score_ma * (cfg.w_ma_alignment / 25.0) +
@@ -197,9 +207,9 @@ def score_main_wave(df: pd.DataFrame, cfg=None) -> dict:
         score_kline * (cfg.w_kline / 15.0) +
         score_trend * (cfg.w_trend / 15.0) +
         score_sector * (cfg.w_sector / 10.0) +
-        score_fund * (cfg.w_fund_flow / 10.0)
+        score_fund * (cfg.w_fund_flow / 10.0) +
+        score_vcp * (cfg.w_vcp / 15.0)
     )
-    # With default weights, this normalizes to ~120 max (same as before)
 
     # 阶段判定
     if total >= 80:
@@ -215,6 +225,7 @@ def score_main_wave(df: pd.DataFrame, cfg=None) -> dict:
         "total": round(total, 1), "ma": round(score_ma, 1), "macd": round(score_macd, 1),
         "vol": round(score_vol, 1), "kline": round(score_kline, 1), "trend": round(score_trend, 1),
         "sector": round(score_sector, 1), "fund_flow": round(score_fund, 1),
+        "vcp": round(score_vcp, 1),
         "stage": stage,
     }
 

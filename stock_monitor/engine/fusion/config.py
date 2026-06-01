@@ -37,10 +37,11 @@ class FusionConfig:
     w_trend: float = 15.0             # 趋势强度 敏感:中
     w_sector: float = 10.0            # 板块强度 敏感:中 【新增】
     w_fund_flow: float = 10.0         # 资金流向 敏感:低 【新增】
-    # 总计: 120分
+    w_vcp: float = 15.0               # VCP供给枯竭 敏感:中 【v2.0新增】
+    # 总计: 135分 (v2.0: 120->135)
 
-    main_wave_buy_threshold: float = 40.0   # 主升浪买入阈值 (v1.1: 60->40, backtest-optimized)
-    main_wave_sell_threshold: float = 30.0  # 卖出阈值 (v1.1: 40->30, wider band)
+    main_wave_buy_threshold: float = 60.0   # 主升浪买入阈值 (v1.1: code fixes retained, param reverted)
+    main_wave_sell_threshold: float = 40.0  # 卖出阈值
 
     # ── 援军战法 ──
     retreat_lookback: int = 3          # 前N日内有涨停
@@ -65,7 +66,7 @@ class FusionConfig:
     # ── 风控 ──
     max_single_pos: float = 0.20       # 单票上限
     max_total_pos: float = 0.80        # 总仓上限
-    stop_loss: float = -0.07           # 止损-7% (v1.1: 5%->7%, grid-optimized)
+    stop_loss: float = -0.05           # 止损-5%
     take_profit: float = 0.15          # 止盈+15%
     max_daily_loss: float = -0.03      # 日最大亏损-3%
     index_drop_pause: float = -0.02    # 大盘跌>2%暂停开仓

@@ -385,3 +385,97 @@ def simulate_partial_exit(df, entry_idx, entry_px, cfg=None):
     remaining_pnl = (close[last_idx] - entry_px) / entry_px * remaining_frac
     pnl_parts.append(remaining_pnl)
     return sum(pnl_parts), cfg.max_hold
+
+
+# ── Lightweight VCP Score for Fusion Engine (0-15 pts) ──
+
+def score_vcp_quality(df: pd.DataFrame, cfg: VCPConfig | None = None) -> dict:
+    """Fast VCP quality assessment for integration into fusion scorer.
+
+    Returns {score: 0-15, has_vcp: bool, details: dict}
+    Designed to be fast enough for full-market scanning.
+    """
+    cfg = cfg or DEFAULT_VCP_CONFIG
+    n = len(df)
+    if n < 80:
+        return {'score': 0, 'has_vcp': False, 'details': {}}
+
+    close = df['close'].values
+    high = df['high'].values
+    low = df['low'].values
+    volume = df['volume'].values
+
+    score = 0
+    details = {}
+
+    # 1. Check for recent cup formation (fast scan)
+    lookback = min(120, n - 20)
+    recent_high = np.max(high[-lookback:-10])
+    recent_low = np.min(low[-lookback:-10])
+    if recent_low <= 0:
+        return {'score': 0, 'has_vcp': False, 'details': {}}
+
+    cup_drop = (recent_high - recent_low) / recent_high
+    if cup_drop < 0.15 or cup_drop > 0.50:
+        return {'score': 0, 'has_vcp': False, 'details': {}}
+
+    details['cup_drop'] = round(float(cup_drop * 100), 1)
+
+    # Score cup quality
+    if 0.20 <= cup_drop <= 0.35:
+        score += 5
+    elif 0.15 <= cup_drop <= 0.45:
+        score += 3
+
+    # 2. Volume decline check (cup area volume vs recent volume)
+    vol_cup = np.mean(volume[-80:-30])
+    vol_recent = np.mean(volume[-20:])
+    if vol_cup > 0:
+        vol_decline = 1 - (vol_recent / vol_cup)
+        details['vol_decline'] = round(float(vol_decline * 100), 1)
+        if vol_decline >= 0.30:
+            score += 4
+        elif vol_decline >= 0.20:
+            score += 2
+        elif vol_decline >= 0.10:
+            score += 1
+
+    # 3. Contraction pattern (check recent pullbacks getting shallower)
+    recent_lows = []
+    for i in range(n-30, n-2):
+        if low[i] < low[i-1] and low[i] < low[i+1]:
+            recent_lows.append((i, low[i]))
+
+    if len(recent_lows) >= 2:
+        # Get last 3 pullback depths
+        pullbacks = []
+        for idx, px in recent_lows[-3:]:
+            prev_high = np.max(high[max(0,idx-10):idx])
+            depth = (prev_high - px) / prev_high * 100 if prev_high > 0 else 0
+            pullbacks.append(depth)
+
+        details['contraction_count'] = len(pullbacks)
+        details['contraction_depths'] = [round(d, 1) for d in pullbacks]
+
+        # Check depth decay (each shallower than previous)
+        if len(pullbacks) >= 2:
+            is_decaying = all(pullbacks[i] >= pullbacks[i+1] for i in range(len(pullbacks)-1))
+            details['depth_decaying'] = is_decaying
+
+            if is_decaying and len(pullbacks) >= 3:
+                score += 4
+            elif is_decaying and len(pullbacks) >= 2:
+                score += 3
+            else:
+                score += 1
+    else:
+        details['contraction_count'] = 0
+
+    # 4. Recent price position (near cup recovery high)
+    recovery_ratio = (close[-1] - recent_low) / (recent_high - recent_low) if recent_high > recent_low else 0
+    details['recovery_ratio'] = round(float(recovery_ratio * 100), 1)
+    if 0.60 <= recovery_ratio <= 0.95:
+        score += 2  # In the handle zone (recovered but not at peak yet)
+
+    has_vcp = score >= 6
+    return {'score': min(15, score), 'has_vcp': has_vcp, 'details': details}
