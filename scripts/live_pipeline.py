@@ -33,6 +33,7 @@ class LivePipeline:
         self.prev_closes = {}   # code -> yesterday close
         self.scan_count = 0
         self.breakout_count = 0
+        self.kline_data = None  # Loaded once for pool cleanup
 
     def log(self, msg):
         print(f"[{datetime.now():%H:%M:%S}] {msg}")
@@ -93,8 +94,12 @@ class LivePipeline:
             pass
 
     # ── VCP Scanner ──
-    def scan_all(self):
-        """Scan all stocks for fresh VCP signals (today/yesterday only)."""
+    def scan_vcp(self):
+        """Scan for VCP signals with pattern validity check (not date-based).
+
+        VCP staleness: a pattern is expired if price broke above entry+3% (breakout done)
+        or dropped below cup support (pattern failed). Otherwise still valid.
+        """
         try:
             from stock_monitor.strategy.vcp import detect_vcp, VCPConfig
             import pickle
@@ -105,24 +110,22 @@ class LivePipeline:
 
             cfg = VCPConfig()
             new_signals = []
-            cutoff = (datetime.now().strftime("%Y%m%d")[:-2] + str(int(datetime.now().strftime("%Y%m%d")[-2:]) - 3).zfill(2))
 
             for code, df in all_data.items():
                 if code in self.pool: continue
                 if len(df) < 150: continue
                 df = df.copy()
                 df['date'] = df['date'].astype(str)
-                df = df.tail(300).reset_index(drop=True)
+                df = df.tail(400).reset_index(drop=True)
                 if len(df) < 150: continue
 
                 m = meta.get(code, {})
                 fv = m.get('float_volume', 0)
                 n = len(df)
+                current_close = df['close'].values[-1]
 
-                for i in range(max(150, n-40), n, 5):
+                for i in range(max(150, n-80), n, 5):
                     sub = df.iloc[:i+1]
-                    sig_date = str(df['date'].iloc[i])
-                    if sig_date < cutoff: continue  # Freshness
                     try:
                         r = detect_vcp(sub, cfg)
                         if r and r['score'] >= 30 and r['contractions'] >= 1:
@@ -130,6 +133,16 @@ class LivePipeline:
                             mcap = float(ep * fv / 1e8) if fv > 0 else 0
                             if mcap < 10: continue
                             if r['cup_drop'] < 15 and r['vol_decline'] < 15: continue
+
+                            # Pattern validity check (not date-based)
+                            cup_low = r.get('cup_low', ep * 0.7)
+                            # Pattern FAILED: price broke below support
+                            if current_close < cup_low * 0.95:
+                                continue
+                            # Breakout ALREADY happened: price surged past entry
+                            if current_close > ep * 1.05:
+                                continue
+                            # Pattern still valid — add to pool
 
                             new_signals.append({
                                 'code': code,
@@ -140,15 +153,16 @@ class LivePipeline:
                                 'cup_drop': r['cup_drop'],
                                 'vol_decline': r['vol_decline'],
                                 'sector': m.get('sector', ''),
-                                'signal_date': sig_date,
+                                'signal_date': str(df['date'].iloc[i]),
+                                'cup_low': round(cup_low, 2),
                             })
-                            break
+                            break  # One signal per stock
                     except: pass
 
-            return new_signals, []
+            return new_signals
         except Exception as e:
-            self.log(f"Scan error: {e}")
-            return [], []
+            self.log(f"VCP scan error: {e}")
+            return []
 
     def scan_retreat(self):
         """Scan for fresh Retreat signals (limit-up pullback, today/yesterday only)."""
@@ -407,6 +421,11 @@ class LivePipeline:
         xtdata.connect()
         self.log("Live Pipeline started")
 
+        # Load kline data once for pool cleanup
+        import pickle
+        with open(PROJECT / 'quant' / 'cache' / 'kline_all_qmt.pkl', 'rb') as f:
+            self.kline_data = pickle.load(f)
+
         # Update cache at start
         self.log("Updating daily cache...")
         self.update_daily_cache()
@@ -436,16 +455,31 @@ class LivePipeline:
                 self.log("Market closed. Pipeline stopped.")
                 break
 
-            # Clean old pool entries (>3 days old)
-            cutoff = (datetime.now().strftime("%Y%m%d")[:-2] + str(int(datetime.now().strftime("%Y%m%d")[-2:]) - 3).zfill(2))
-            expired = [c for c, s in self.pool.items() if s.get('signal_date','') < cutoff]
+            # Clean pool: remove stocks where VCP pattern is no longer valid
+            expired = []
+            for code, sig in list(self.pool.items()):
+                df = self.kline_data.get(code)
+                if df is None:
+                    expired.append(code); continue
+                df = df.copy(); df['date'] = df['date'].astype(str)
+                df = df.tail(50)
+                if len(df) < 10:
+                    expired.append(code); continue
+                current_close = df['close'].values[-1]
+                cup_low = sig.get('cup_low', sig['entry_price'] * 0.7)
+                # Pattern invalid: price collapsed below support OR already broke out
+                if current_close < cup_low * 0.95:
+                    expired.append(code)
+                    self.log(f"Stale (failed): {code} close={current_close:.2f} < cup_low*0.95={cup_low*0.95:.2f}")
+                elif current_close > sig['entry_price'] * 1.08:
+                    expired.append(code)
+                    self.log(f"Stale (broke out): {code} close={current_close:.2f} > entry*1.08={sig['entry_price']*1.08:.2f}")
             for c in expired:
                 self.pool.pop(c, None)
-                self.log(f"Expired: {c}")
 
             # Periodic scan
             if time.time() - last_scan > SCAN_INTERVAL:
-                vcp_sigs, _ = self.scan_vcp()
+                vcp_sigs = self.scan_vcp()
                 retreat_sigs = self.scan_retreat()
 
                 # VCP -> add to intraday monitor pool
