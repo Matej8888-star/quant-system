@@ -197,33 +197,41 @@ class LivePipeline:
             return []
 
     def push_retreat_signals(self, signals):
-        """Push Retreat signals to Feishu (ready to enter, no intraday wait)."""
+        """Push 龙回潮 signals to Feishu DM + webhook (ready to enter)."""
         try:
             token = self.get_token()
             cf = PROJECT / "data" / "feishu_chat.json"
-            if not cf.exists(): return
-            chat = json.loads(cf.read_text(encoding="utf-8"))
-
             for sig in signals[:5]:
                 ep = sig['entry_price']
-                stop = ep * 0.94
-                card = json.dumps({
-                    "config": {"wide_screen_mode": True},
-                    "header": {"title": {"tag": "plain_text", "content": "🏰 涨停回踩入场信号"}, "template": "indigo"},
-                    "elements": [{"tag": "div", "text": {"tag": "lark_md", "content": (
-                        f"**{sig['code']} {sig['name']}** | Score:{sig['score']:.0f}\n\n"
-                        f"涨停日: {sig.get('limit_up_date','?')} +{sig.get('limit_up_gain',0):.1f}%\n"
-                        f"回踩幅度: -{sig.get('pullback_pct',0):.1f}% | 缩量回踩\n"
-                        f"💰 入场: **{ep:.2f}** | 🛑 止损: {stop:.2f}\n"
-                        f"🎯 T1 +5%: {ep*1.05:.2f} | T2 +8%: {ep*1.08:.2f}"
-                    )}}],
+                stop = ep * 0.95
+                # DM push
+                if cf.exists():
+                    chat = json.loads(cf.read_text(encoding="utf-8"))
+                    card = json.dumps({
+                        "config": {"wide_screen_mode": True},
+                        "header": {"title": {"tag": "plain_text", "content": "🏰 龙回潮 · 入场信号"}, "template": "indigo"},
+                        "elements": [{"tag": "div", "text": {"tag": "lark_md", "content": (
+                            f"**{sig['code']} {sig['name']}** | Score:{sig['score']:.0f} | {sig.get('sector','')}\n\n"
+                            f"涨停: {sig.get('limit_up_date','?')} +{sig.get('limit_up_gain',0):.1f}%\n"
+                            f"回踩: -{sig.get('pullback_pct',0):.1f}% | 缩量: {sig.get('vol_shrink',0):.0%}\n\n"
+                            f"💰 入场: **{ep:.2f}**\n"
+                            f"🛑 止损: **{stop:.2f}** (-5%)\n"
+                            f"🎯 T1: **{ep*1.05:.2f}** (+5% 卖50%)\n"
+                            f"🎯 T2: **{ep*1.12:.2f}** (+12% 卖50%)\n"
+                            f"📐 移动止盈: -12%"
+                        )}}],
+                    })
+                    requests.post("https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id",
+                        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                        json={"receive_id": chat["chat_id"], "msg_type": "interactive", "content": card}, timeout=10)
+                # Webhook push
+                self.push_webhook({
+                    'code': sig['code'], 'name': sig['name'],
+                    'time': sig.get('signal_date',''), 'entry_price': ep,
+                    'stop_loss': stop, 'stop_pct': 5.0,
+                    't1_target': round(ep*1.05,2), 't2_target': round(ep*1.12,2),
+                    'gain_pct': sig.get('limit_up_gain',0), 'vol_ratio': sig.get('vol_shrink',0),
                 })
-                requests.post(
-                    "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id",
-                    headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                    json={"receive_id": chat["chat_id"], "msg_type": "interactive", "content": card},
-                    timeout=10,
-                )
         except Exception as e:
             self.log(f"Retreat push error: {e}")
 
@@ -254,14 +262,25 @@ class LivePipeline:
 
         if added:
             self.log(f"Added {added} to pool. Pool size: {len(self.pool)}")
-            # Push notification about new signals
+            # Push notification about new VCP signals
             for sig in signals[:3]:
                 try:
                     token = self.get_token()
                     cf = PROJECT / "data" / "feishu_chat.json"
                     if cf.exists():
                         chat = json.loads(cf.read_text(encoding="utf-8"))
-                        msg = json.dumps({"text": f"VCP入库: {sig['code']} {sig['name']} Score:{sig['score']:.0f} ¥{sig['entry_price']:.2f}\n已加入分时监控池"})
+                        ep = sig['entry_price']
+                        card = json.dumps({
+                            "config": {"wide_screen_mode": True},
+                            "header": {"title": {"tag": "plain_text", "content": "📐 VCP 入库 · 分时监控中"}, "template": "blue"},
+                            "elements": [{"tag": "div", "text": {"tag": "lark_md", "content": (
+                                f"**{sig['code']} {sig['name']}** | Score:{sig['score']:.0f} | {sig.get('sector','')}\n\n"
+                                f"形态: {sig['contractions']}次收缩 | 杯深{sig['cup_drop']}% | 量缩{sig['vol_decline']}%\n"
+                                f"参考入场: **{ep:.2f}**\n\n"
+                                f"⏳ 等待分时突破确认 (涨幅≥3% + 放量≥1.5x)\n"
+                                f"触发后推送精确买卖点"
+                            )}}],
+                        })
                         requests.post(
                             "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id",
                             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
