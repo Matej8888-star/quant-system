@@ -92,9 +92,9 @@ class LivePipeline:
         except Exception:
             pass
 
-    # ── VCP + Retreat Scanner ──
+    # ── VCP Scanner ──
     def scan_all(self):
-        """Scan all stocks for VCP + Retreat signals. Returns (vcp_signals, retreat_signals)."""
+        """Scan all stocks for fresh VCP signals (today/yesterday only)."""
         try:
             from stock_monitor.strategy.vcp import detect_vcp, VCPConfig
             import pickle
@@ -105,23 +105,24 @@ class LivePipeline:
 
             cfg = VCPConfig()
             new_signals = []
+            cutoff = (datetime.now().strftime("%Y%m%d")[:-2] + str(int(datetime.now().strftime("%Y%m%d")[-2:]) - 3).zfill(2))
 
             for code, df in all_data.items():
-                if code in self.pool:  # Already monitoring
-                    continue
+                if code in self.pool: continue
                 if len(df) < 150: continue
                 df = df.copy()
                 df['date'] = df['date'].astype(str)
-                df = df.tail(400).reset_index(drop=True)
+                df = df.tail(300).reset_index(drop=True)
                 if len(df) < 150: continue
 
                 m = meta.get(code, {})
                 fv = m.get('float_volume', 0)
                 n = len(df)
 
-                # Check last 50 bars for VCP
-                for i in range(max(150, n-50), n, 5):
+                for i in range(max(150, n-40), n, 5):
                     sub = df.iloc[:i+1]
+                    sig_date = str(df['date'].iloc[i])
+                    if sig_date < cutoff: continue  # Freshness
                     try:
                         r = detect_vcp(sub, cfg)
                         if r and r['score'] >= 30 and r['contractions'] >= 1:
@@ -139,9 +140,9 @@ class LivePipeline:
                                 'cup_drop': r['cup_drop'],
                                 'vol_decline': r['vol_decline'],
                                 'sector': m.get('sector', ''),
-                                'signal_date': str(df['date'].iloc[i]),
+                                'signal_date': sig_date,
                             })
-                            break  # One signal per stock per scan
+                            break
                     except: pass
 
             return new_signals, []
@@ -150,7 +151,7 @@ class LivePipeline:
             return [], []
 
     def scan_retreat(self):
-        """Scan for Retreat signals (limit-up pullback). Short-term, 2-8 day hold."""
+        """Scan for fresh Retreat signals (limit-up pullback, today/yesterday only)."""
         try:
             from stock_monitor.strategy.retreat import detect_retreat_signal, RetreatConfig
             import pickle
@@ -160,35 +161,42 @@ class LivePipeline:
             cfg = RetreatConfig()
             signals = []
             seen = set()
+            today = datetime.now().strftime("%Y%m%d")
+            cutoff = (datetime.now().strftime("%Y%m%d")[:-2] + str(int(datetime.now().strftime("%Y%m%d")[-2:]) - 2).zfill(2))  # 2 days ago
 
             for code, df in all_data.items():
                 if code in self.pool: continue
                 if len(df) < 150: continue
                 df = df.copy(); df['date'] = df['date'].astype(str)
-                df = df.tail(200).reset_index(drop=True)
-                if len(df) < 50: continue
+                df = df.tail(100).reset_index(drop=True)
+                if len(df) < 30: continue
                 m = meta.get(code, {})
                 n = len(df)
 
-                for i in range(max(30, n-20), n, 3):
+                for i in range(max(20, n-15), n, 3):
                     sub = df.iloc[:i+1]
+                    sig_date = str(df['date'].iloc[i])
+                    if sig_date < cutoff: continue  # Freshness check
                     try:
                         r = detect_retreat_signal(sub, cfg)
                         if r and r['score'] >= cfg.min_score_filter:
                             lu = r.get('limit_up', {})
                             pb = r.get('pullback', {})
-                            key = (code, lu.get('limit_up_date', ''))
+                            lu_date = lu.get('limit_up_date', '')
+                            if lu_date < cutoff: continue  # Limit-up too old
+                            key = (code, lu_date)
                             if key in seen: continue
                             seen.add(key)
                             signals.append({
                                 'code': code, 'name': m.get('name', ''),
                                 'type': 'Retreat', 'score': r['score'],
                                 'entry_price': pb.get('entry_price', r.get('entry_price', 0)),
-                                'limit_up_date': lu.get('limit_up_date', '')[:10],
+                                'limit_up_date': lu_date[:10],
                                 'limit_up_gain': lu.get('limit_up_gain', 0),
                                 'pullback_pct': pb.get('pullback_pct', 0),
                                 'pullback_days': pb.get('pullback_days', 0),
-                                'signal_date': str(df['date'].iloc[i]),
+                                'vol_shrink': pb.get('vol_shrink_ratio', 0),
+                                'signal_date': sig_date,
                             })
                     except: pass
             return signals
@@ -427,6 +435,13 @@ class LivePipeline:
             if now.hour >= 15 and now.minute > 1:
                 self.log("Market closed. Pipeline stopped.")
                 break
+
+            # Clean old pool entries (>3 days old)
+            cutoff = (datetime.now().strftime("%Y%m%d")[:-2] + str(int(datetime.now().strftime("%Y%m%d")[-2:]) - 3).zfill(2))
+            expired = [c for c, s in self.pool.items() if s.get('signal_date','') < cutoff]
+            for c in expired:
+                self.pool.pop(c, None)
+                self.log(f"Expired: {c}")
 
             # Periodic scan
             if time.time() - last_scan > SCAN_INTERVAL:
