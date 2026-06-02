@@ -75,6 +75,16 @@ def scan(use_cache=True, min_score=30, lookback_days=60):
                     if mcap < 20 or mcap > 500:
                         continue
 
+                    # Pattern validity: check current price vs entry/cup zone
+                    current_close = df['close'].values[-1]
+                    cup_low = result.get('cup_low', ep * 0.7)
+                    # Already broke out (surged past entry)
+                    if current_close > ep * 1.05:
+                        continue
+                    # Pattern failed (collapsed below support)
+                    if current_close < cup_low * 0.95:
+                        continue
+
                     result['code'] = code
                     result['name'] = m.get('name', '')
                     result['sector'] = m.get('sector', '')
