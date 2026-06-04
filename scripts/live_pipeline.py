@@ -34,6 +34,8 @@ class LivePipeline:
         self.scan_count = 0
         self.breakout_count = 0
         self.kline_data = None  # Loaded once for pool cleanup
+        from scripts.paper_trader import PaperTrader
+        self.trader = PaperTrader()
 
     def log(self, msg):
         print(f"[{datetime.now():%H:%M:%S}] {msg}")
@@ -254,6 +256,9 @@ class LivePipeline:
                     't1_target': round(ep*1.05,2), 't2_target': round(ep*1.12,2),
                     'gain_pct': sig.get('limit_up_gain',0), 'vol_ratio': sig.get('vol_shrink',0),
                 })
+                # Auto paper trade
+                self.trader.open_position(sig['code'], sig['name'], ep, stop,
+                    round(ep*1.05,2), round(ep*1.12,2), 'Dragon')
         except Exception as e:
             self.log(f"Retreat push error: {e}")
 
@@ -364,6 +369,9 @@ class LivePipeline:
                         self.alerted.add(bar_key)
                         triggered.append(code)
                         self.breakout_count += 1
+                        # Auto paper trade
+                        self.trader.open_position(code, sig.get('name',''), entry,
+                            signal['stop_loss'], signal['t1_target'], signal['t2_target'], 'VCP')
 
             except Exception: pass
 
