@@ -1,0 +1,20 @@
+{
+  "capital": 100000.0,
+  "positions": {},
+  "history": [
+    {
+      "code": "300300",
+      "name": "TestStock",
+      "strategy": "Dragon",
+      "entry": 10.0,
+      "exit": 9.5,
+      "pnl_pct": 0.0,
+      "pnl_amount": 0.0,
+      "t1_hit": true,
+      "t2_hit": false,
+      "entry_date": "2026-06-04",
+      "exit_date": "2026-06-04"
+    }
+  ],
+  "updated": "2026-06-04T19:54:33.832096"
+}
