@@ -57,6 +57,7 @@ class PaperTrader:
             q = quotes.get(code)
             if q is None: continue
             high, low, close = q.get('high', 0), q.get('low', 0), q.get('close', 0)
+            pos['close'] = close  # Track for unrealized PnL
             if high > pos['highest']:
                 pos['highest'] = high
 
@@ -117,13 +118,18 @@ class PaperTrader:
         wins = sum(1 for t in self.history if t['pnl_amount'] > 0)
         total_pnl = sum(t['pnl_amount'] for t in self.history)
         wr = wins / n_closed * 100 if n_closed > 0 else 0
+        # Unrealized PnL
+        unrealized = 0
+        for c, p in self.positions.items():
+            unrealized += (p.get('close', p['entry_price']) - p['entry_price']) / p['entry_price'] * p['allocated']
         return {
-            'capital': round(self.capital, 2),
+            'capital': round(self.capital + unrealized, 2),
             'total_return': round((self.capital / 100000 - 1) * 100, 1),
             'positions': n_pos,
             'closed_trades': n_closed,
             'win_rate': round(wr, 1),
             'total_pnl': round(total_pnl, 2),
+            'unrealized_pnl': round(unrealized, 2),
         }
 
     def get_positions_summary(self):

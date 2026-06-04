@@ -460,7 +460,21 @@ class LivePipeline:
                 time.sleep(60)
                 continue
             if now.hour >= 15 and now.minute > 1:
-                self.log("Market closed. Pipeline stopped.")
+                self.log("Market closed. Sending daily summary...")
+                # Push daily summary
+                s = self.trader.get_summary()
+                text = f"收盘日报\n资金: {s['capital']:,.0f} | 收益: {s['total_return']:+.1f}%\n持仓: {s['positions']} | 已平: {s['closed_trades']} | 胜率: {s['win_rate']}%\n今日扫描: {self.scan_count}次 | 突破: {self.breakout_count}次"
+                try:
+                    token = self.get_token()
+                    cf = PROJECT / "data" / "feishu_chat.json"
+                    if cf.exists():
+                        import json
+                        cid = json.loads(open(cf, encoding='utf-8').read())['chat_id']
+                        requests.post(f'https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id',
+                            headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
+                            json={'receive_id': cid, 'msg_type': 'text', 'content': json.dumps({"text": text})}, timeout=10)
+                except: pass
+                self.log("Pipeline stopped.")
                 break
 
             # Clean pool: remove stocks where VCP pattern is no longer valid
