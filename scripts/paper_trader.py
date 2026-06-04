@@ -47,6 +47,7 @@ class PaperTrader:
             'highest': entry_price, 't1_hit': False, 't2_hit': False, 'trail_stop': stop_loss
         }
         self._save()
+        self._notify_open(code, name, entry_price, stop_loss, t1_target, t2_target, strategy, alloc)
         return True
 
     def update_quotes(self, quotes):
@@ -93,14 +94,16 @@ class PaperTrader:
 
                 pnl_amount = pos['allocated'] * pnl_pct
                 self.capital += pnl_amount
-                self.history.append({
+                trade = {
                     'code': code, 'name': pos['name'], 'strategy': pos['strategy'],
                     'entry': pos['entry_price'], 'exit': round(exit_px, 2),
                     'pnl_pct': round(pnl_pct * 100, 2), 'pnl_amount': round(pnl_amount, 2),
                     't1_hit': pos['t1_hit'], 't2_hit': pos['t2_hit'],
                     'entry_date': pos['entry_date'], 'exit_date': datetime.now().strftime("%Y-%m-%d"),
-                })
+                }
+                self.history.append(trade)
                 closed.append(code)
+                self._notify_close(trade)
 
         for c in closed:
             del self.positions[c]
@@ -128,6 +131,57 @@ class PaperTrader:
                  'entry': p['entry_price'], 'stop': round(p['trail_stop'], 2),
                  'allocated': p['allocated'], 'pnl_unrealized': round((p.get('close', p['trail_stop']) - p['entry_price']) / p['entry_price'] * 100, 2)}
                 for c, p in self.positions.items()]
+
+    def _get_token(self):
+        try:
+            import requests
+            r = requests.post('https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal',
+                json={'app_id': 'cli_aa9720cb00389bc9', 'app_secret': 'AQgHnbC5NoKz18HhEINgEdmU13dstRy0'}, timeout=10)
+            return r.json().get('tenant_access_token', '')
+        except: return ''
+
+    def _push_feishu(self, text):
+        try:
+            import requests
+            cf = PROJECT / "data" / "feishu_chat.json"
+            if not cf.exists(): return
+            import json
+            cid = json.loads(cf.read_text(encoding='utf-8'))['chat_id']
+            token = self._get_token()
+            if not token: return
+            requests.post(
+                f'https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id',
+                headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
+                json={'receive_id': cid, 'msg_type': 'text', 'content': json.dumps({"text": text})}, timeout=10)
+        except: pass
+
+    def _notify_open(self, code, name, entry, stop, t1, t2, strategy, alloc):
+        emoji = "🏰" if strategy == "Dragon" else "📐"
+        self._push_feishu(
+            f"{emoji} 模拟仓开仓: {code} {name}\n\n"
+            f"策略: {strategy} | 仓位: ¥{alloc:,.0f}\n"
+            f"入场: {entry:.2f} | 止损: {stop:.2f}\n"
+            f"T1: {t1:.2f} | T2: {t2:.2f}"
+        )
+
+    def _notify_close(self, trade):
+        emoji = "🟢" if trade['pnl_amount'] > 0 else "🔴"
+        self._push_feishu(
+            f"{emoji} 模拟仓平仓: {trade['code']} {trade['name']}\n\n"
+            f"策略: {trade['strategy']}\n"
+            f"入场: {trade['entry']} → 出场: {trade['exit']}\n"
+            f"盈亏: {trade['pnl_pct']:+.2f}% (¥{trade['pnl_amount']:+,.2f})\n"
+            f"T1触发: {'✅' if trade['t1_hit'] else '❌'} | T2触发: {'✅' if trade['t2_hit'] else '❌'}\n"
+            f"日期: {trade['entry_date']} → {trade.get('exit_date','?')}"
+        )
+
+    def _notify_summary(self):
+        s = self.get_summary()
+        self._push_feishu(
+            f"📊 模拟盘日报\n\n"
+            f"资金: ¥{s['capital']:,.0f} | 收益: {s['total_return']:+.1f}%\n"
+            f"持仓: {s['positions']} | 已平: {s['closed_trades']} | 胜率: {s['win_rate']}%"
+        )
 
 
 # CLI
