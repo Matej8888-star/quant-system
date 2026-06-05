@@ -1,136 +1,62 @@
-"""VCP Signal Dashboard — real-time VCP pattern monitoring."""
-import sys
-sys.path.insert(0, ".")
-
+"""信号面板 — Dragon + VCP signals"""
+import sys; sys.path.insert(0, ".")
 import streamlit as st
-import pandas as pd
 import json
 from pathlib import Path
 from datetime import datetime
 
-st.set_page_config(page_title="VCP Signals", page_icon="📐", layout="wide")
-
+st.set_page_config(page_title="信号面板", page_icon="📊", layout="wide")
 from stock_monitor.ui.theme import apply_theme
 apply_theme()
 
-st.title("📐 VCP 波动率收缩 · 信号面板")
-st.caption("Mark Minervini Volatility Contraction Pattern — 全市场每日扫描")
+st.title("📊 信号面板")
+st.caption(f"Dragon + VCP | {datetime.now():%Y-%m-%d %H:%M}")
 
-# ── Sidebar controls ──
-st.sidebar.header("Scan Controls")
-min_score = st.sidebar.slider("Minimum VCP Score", 20, 70, 30, 5)
-run_scan = st.sidebar.button("🚀 Run VCP Scan", type="primary", use_container_width=True)
+sf = Path("results/scan_latest.json")
 
-st.sidebar.divider()
-st.sidebar.subheader("Active Filters")
-st.sidebar.markdown("""
-- Contractions: ≥ 2
-- Cup drop: 20-45%
-- Volume decline: ≥ 25%
-- Market cap: 20-500B
-""")
+# Scan controls
+col1, col2 = st.columns([1, 3])
+with col1:
+    if st.button("🚀 全量扫描", type="primary", use_container_width=True):
+        with st.spinner("扫描中..."):
+            from scripts.vcp_scanner import scan
+            sigs = scan(use_cache=True, min_score=30)
+            st.session_state['scan_done'] = len(sigs)
+        st.rerun()
+with col2:
+    if 'scan_done' in st.session_state:
+        st.success(f"上次扫描: {st.session_state['scan_done']} 个VCP信号")
 
-# ── Run scan ──
-if run_scan:
-    with st.spinner("Scanning VCP patterns across all A-stocks..."):
-        from scripts.vcp_scanner import scan
-        signals = scan(use_cache=True, min_score=min_score)
-        st.session_state['vcp_signals'] = signals
-    st.success(f"Found {len(signals)} signals")
-    st.rerun()
-
-# ── Display ──
-signals = st.session_state.get('vcp_signals', [])
-
-if not signals:
-    st.info("Click 'Run VCP Scan' to scan for VCP patterns, or load a previous scan.")
-
-    # Load recent scans
-    scan_dir = Path("results/vcp")
-    if scan_dir.exists():
-        scans = sorted(scan_dir.glob("scan_*.json"), reverse=True)[:5]
-        if scans:
-            st.subheader("Recent Scans")
-            for s in scans:
-                ts = s.stem.replace("scan_", "")
-                dt = f"{ts[:4]}-{ts[4:6]}-{ts[6:8]} {ts[9:11]}:{ts[11:13]}"
-                if st.button(f"📂 {dt}", key=f"load_{s.stem}"):
-                    with open(s) as f:
-                        st.session_state['vcp_signals'] = json.load(f)
-                    st.rerun()
+if not sf.exists():
+    st.info("暂无扫描数据。点击扫描按钮。")
     st.stop()
 
-# ── Signal table ──
-st.subheader(f"📊 Signals ({len(signals)})")
+data = json.loads(sf.read_text(encoding="utf-8"))
+retreat = data.get('retreat', [])
+vcp = data.get('vcp', [])
 
-df = pd.DataFrame(signals)
-if not df.empty:
-    # Format columns
-    display = df[[
-        'code', 'name', 'score', 'contractions', 'cup_drop', 'vol_decline',
-        'entry_price', 'market_cap', 'sector', 'rsi_bottom'
-    ]].copy()
+col1, col2 = st.columns(2)
 
-    display.columns = ['Code', 'Name', 'Score', 'Contractions', 'Cup Drop%',
-                       'Vol Decline%', 'Entry Price', 'Mcap(B)', 'Sector', 'RSI@Bottom']
-
-    # Color score column
-    def color_score(val):
-        if val >= 60: return 'background-color: #d4edda; color: #155724'
-        elif val >= 45: return 'background-color: #fff3cd; color: #856404'
-        return ''
-
-    styled = display.style.map(color_score, subset=['Score'])
-    st.dataframe(styled, use_container_width=True, hide_index=True, height=600)
-
-    # ── Top pick detail ──
-    st.divider()
-    st.subheader("🏆 Top Signal Detail")
-
-    top = signals[0]
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Code", f"{top['code']} {top['name']}")
-    col2.metric("VCP Score", top['score'])
-    col3.metric("Entry Price", f"{top['entry_price']:.2f}")
-    col4.metric("Sector", top.get('sector', 'N/A'))
-
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Contractions", top['contractions'])
-    col2.metric("Cup Drop", f"{top['cup_drop']}%")
-    col3.metric("Volume Decline", f"{top['vol_decline']}%")
-    col4.metric("RSI @ Bottom", f"{top.get('rsi_bottom', 'N/A')}")
-
-    if 'contraction_depths' in top:
-        st.caption(f"Contraction depths: {top['contraction_depths']}")
-
-# ── Position tracker ──
-st.divider()
-st.subheader("💼 Active Positions")
-
-try:
-    from stock_monitor.strategy.vcp_tracker import VCPTracker
-    tracker = VCPTracker()
-    active = tracker.positions
-
-    if active:
-        pos_data = []
-        for code, pos in active.items():
-            pos_data.append({
-                'Code': code, 'Name': pos.name, 'Entry': pos.entry_date,
-                'Entry Price': f"{pos.entry_price:.2f}",
-                'T1 (+8%)': '✅' if pos.t1_hit else '⏳',
-                'T2 (+25%)': '✅' if pos.t2_hit else '⏳',
-                'Stop': f"{pos.current_stop:.2f}",
-                'Highest': f"{pos.highest_price:.2f}" if pos.highest_price > 0 else '-',
-                'Days': pos.hold_days,
-                'Remaining': f"{pos.remaining_frac*100:.0f}%",
-            })
-        st.dataframe(pd.DataFrame(pos_data), use_container_width=True, hide_index=True)
+with col1:
+    st.subheader(f"🏰 龙回潮 ({len(retreat)})")
+    if retreat:
+        for s in retreat:
+            with st.expander(f"{s['code']} {s['name']} | Score:{s['score']}"):
+                st.write(f"入场: ¥{s.get('entry_price', '?')}")
+                st.write(f"止损: ¥{s.get('stop', '?')} | T1: ¥{s.get('t1', '?')} | T2: ¥{s.get('t2', '?')}")
+                st.write(f"涨停: {s.get('lu_date','?')} +{s.get('lu_gain','?')}%")
+                st.write(f"回踩: -{s.get('pb_pct','?')}% | 缩量: {s.get('vol_shrink','?')}%")
     else:
-        st.info("No active positions. Run a scan and select signals to enter.")
-except Exception as e:
-    st.warning(f"Position tracker not available: {e}")
+        st.info("暂无")
 
-# ── Footer ──
-st.divider()
-st.caption(f"VCP Strategy v1.4 | Entry: T+1 Open | Exit: 3-Batch Partial | Last update: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+with col2:
+    st.subheader(f"📐 VCP ({len(vcp)})")
+    if vcp:
+        for s in vcp:
+            with st.expander(f"{s['code']} {s['name']} | Score:{s['score']:.0f}"):
+                st.write(f"入场: ¥{s.get('entry_price', '?')}")
+                st.write(f"收缩: {s.get('contr','?')}次 | 杯深: {s.get('cup','?')}% | 量缩: {s.get('vol_dec','?')}%")
+    else:
+        st.info("暂无")
+
+st.caption(f"扫描时间: {data.get('scan_time','?')}")

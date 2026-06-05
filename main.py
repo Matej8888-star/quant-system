@@ -4,8 +4,8 @@ sys.path.insert(0, ".")
 import streamlit as st
 
 st.set_page_config(
-    page_title="大圣AI · Command Center",
-    page_icon="🐵",
+    page_title="量价共振 · 量化交易系统",
+    page_icon="📐",
     layout="wide",
     initial_sidebar_state="expanded",
 )
