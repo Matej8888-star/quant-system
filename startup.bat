@@ -27,7 +27,7 @@ echo [4/5] Starting live pipeline (scan + monitor + paper trade)...
 start "LivePipeline" %PYTHON% %PROJECT%/scripts/live_pipeline.py
 
 echo [5/5] Starting Streamlit UI...
-start "Streamlit" %PYTHON% -m streamlit run d:/stock-monitor/main.py --server.port 8501 --server.headless true
+start "Streamlit" %PYTHON% -m streamlit run d:/stock-monitor/core/app.py --server.port 8501 --server.headless true
 
 timeout /t 8 /nobreak >nul
 
