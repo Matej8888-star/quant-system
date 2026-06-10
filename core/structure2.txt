@@ -1,0 +1,100 @@
+=== Lines 120-160 (quotes fetch + sidebar start) ===
+120:     return True, "添加成功！"
+121: 
+122: 
+123: def check_all_alerts(quotes):
+124:     for code, a in st.session_state.alerts.items():
+125:         if code not in quotes: continue
+126:         try: px = float(quotes[code].get("最新价"))
+127:         except (ValueError, TypeError): continue
+128:         entry = a.get("entry_price", 0); stop = a.get("stop_price", 0)
+129:         t1 = a.get("t1_price", 0); t2 = a.get("t2_price", 0)
+130:         for key, target, icon, label in [
+131:             ("entry", entry, "🚨", "入场预警"), ("stop", stop, "🔴", "止损预警"),
+132:             ("t1", t1, "🟢", "T1止盈"), ("t2", t2, "🎯", "T2止盈"),
+133:         ]:
+134:             if a.get(key) and target > 0 and abs(px - target) / target < 0.005:
+135:                 msg = f"{icon} {label}\n{code} {a['name']}\n当前: ¥{px:.2f} 目标: ¥{target:.2f}"
+136:                 send_feishu_alert(msg)
+137:                 st.success(msg)
+138:                 st.session_state.alerts[code][key] = False
+139: 
+140: 
+141: def render_signal_list(signals, signal_type, quotes):
+142:     if not signals:
+143:         st.info("暂无符合条件的信号")
+144:         return
+145:     for s in signals:
+146:         code = s["code"]
+147:         st_dict = get_signal_status(s, quotes.get(code, {}).get("最新价"))
+148:         px_str = f"¥{quotes[code]['最新价']:.2f}" if quotes.get(code) else "---"
+149:         stars = get_signal_stars(s.get("bottom_start_score", 70))
+150:         label = f"{st_dict['icon']} {stars} {code} {s['name']} | 策略:{s.get('score',0):.0f} | 主线:{s.get('chokepoint_score',0):.0f} 
+151:         btn_key = f"btn_{signal_type}_{code}"
+152:         is_sel = (st.session_state.selected_signal or {}).get("code") == code
+153:         border = f"2px solid {st_dict['text']}" if is_sel else f"1px solid {st_dict['bg']}"
+154:         shadow = f"0 0 6px {st_dict['text']}" if is_sel else "none"
+155:         st.markdown(f"""<style>
+156:         div.stButton > button[key="{btn_key}"] {{
+157:             background-color: {st_dict['bg']} !important; color: {st_dict['text']} !important;
+158:             border: {border} !important; width: 100%; text-align: left;
+159:             padding: 10px 14px; margin-bottom: 6px; border-radius: 6px;
+160:             box-shadow: {shadow}; transition: all 0.15s;
+
+=== Lines 195-250 (scan button + quotes) ===
+195:     st.markdown("<hr style='margin:16px 0;'>", unsafe_allow_html=True)
+196:     st.markdown("<h4 style='margin-bottom:10px;'>🔍 信号筛选</h4>", unsafe_allow_html=True)
+197: 
+198:     strategy_filter = st.multiselect("策略类型", ["龙回潮","VCP"], default=["龙回潮","VCP"])
+199:     min_strat = st.slider("最低策略评分", 50, 100, 70)
+200:     min_cp = st.slider("最低主线评分", 70, 100, 70)
+201:     mcap_f = st.selectbox("市值区间", ["全部","小盘(≤50亿)","中盘(50-200亿)","大盘(≥200亿)"])
+202:     status_f = st.multiselect("信号状态", ["待触发","可入场","已失效","已止损"], default=["待触发","可入场"])
+203:     if st.button("🔄 重置筛选", use_container_width=True):
+204:         st.rerun()
+205: 
+206:     st.markdown("<hr style='margin:16px 0;'>", unsafe_allow_html=True)
+207:     st.markdown("<h4 style='margin-bottom:10px;'>💰 仓位监控</h4>", unsafe_allow_html=True)
+208: 
+209:     max_pos = st.slider("总仓位上限(%)", 0, 100, SYSTEM_CONFIG["max_position"])
+210:     total_pos = 0
+211:     for s in st.session_state.dragon_signals + st.session_state.vcp_signals:
+212:         sd = get_signal_status(s, quotes.get(s["code"], {}).get("最新价"))
+213:         if sd["label"] == "可入场":
+214:             sc = s.get("score", 0)
+215:             total_pos += 6.5 if sc >= 90 else (4.0 if sc >= 80 else (2.0 if sc >= 75 else 0))
+216:     st.metric("总建议仓位", f"{total_pos:.1f}%")
+217:     st.error(f"⚠️ 超过上限{max_pos}%") if total_pos > max_pos else st.success("✅ 仓位安全")
+218: 
+219:     st.markdown("<hr style='margin:16px 0;'>", unsafe_allow_html=True)
+220:     st.markdown("<h4 style='margin-bottom:10px;'>🔔 预警列表</h4>", unsafe_allow_html=True)
+221: 
+222:     if st.button("🧪 测试飞书通知", use_container_width=True):
+223:         ok, msg = send_feishu_alert("✅ 飞书通知测试成功！量化交易信号面板预警功能正常。")
+224:         st.success(msg) if ok else st.error(msg)
+225: 
+226:     active = []
+227:     for code, a in st.session_state.alerts.items():
+228:         parts = [k for k in ["入场","止损","T1","T2"] if a.get({"入场":"entry","止损":"stop","T1":"t1","T2":"t2"}[k])]
+229:         if parts: active.append(f"• {code} {a.get('name',code)}: {', '.join(parts)}")
+230:     for a in active: st.caption(a)
+231:     if not active: st.caption("无活跃预警 — 在信号详情中开启")
+232: 
+233:     st.markdown("<hr style='margin:16px 0;'>", unsafe_allow_html=True)
+234:     st.markdown("<h4 style='margin-bottom:10px;'>⚙️ 系统工具</h4>", unsafe_allow_html=True)
+235: 
+236:     if st.button("🗑️ 清理缓存", use_container_width=True):
+237:         clean_expired_cache()
+238:         if os.path.exists(CACHE_FILE):
+239:             os.remove(CACHE_FILE)
+240:         st.success("缓存已清理！")
+241:         st.rerun()
+242: 
+243:     st.caption(f"QMT: {'🟢在线' if qmt_client.available else '🟡Mock'}")
+244: 
+245: 
+246: # ═══════════════════════ Main Layout ═══════════════════════
+247: 
+248: dragon = sort_signals_by_bottom_score(
+249:     [s for s in st.session_state.dragon_signals if s.get("score",0) >= 70], quotes)
+250: vcp = sort_signals_by_bottom_score(

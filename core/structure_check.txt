@@ -1,0 +1,62 @@
+Total: 443 lines
+
+  L230: for a in active: st.caption(a)
+  L231: if not active: st.caption("无活跃预警 — 在信号详情中开启")
+  L243: st.caption(f"QMT: {'🟢在线' if qmt_client.available else '🟡Mock'}")
+  L255: with tab1:
+  L256: left_col, right_col = st.columns([35, 65])
+  L258: with left_col:
+  L296: st.caption(f"综合星级: {stars} | Chokepoint环节: {sel.get('chokepoint','未知')}")
+  L358: with c1: st.write(f"**{n['title']}**"); st.caption(n["time"])
+  L411: st.caption("K线数据暂不可用")
+  L413: with tab2:
+  L416: with tab3:
+  L419: with tab4:
+  L436: if __name__ == "__main__":
+  L443: st.caption(f"量价共振 v5.0 | 全功能统一面板 | {datetime.now():%Y-%m-%d %H:%M}")
+
+--- Lines 60-80 (init area) ---
+60: <style>
+61: section[data-testid="stSidebar"] .stButton > button { margin-bottom: 6px; }
+62: section[data-testid="stSidebar"] hr { margin: 16px 0; }
+63: section[data-testid="stSidebar"] .stSelectbox { margin-bottom: 8px; }
+64: section[data-testid="stSidebar"] .stMultiSelect { margin-bottom: 8px; }
+65: section[data-testid="stSidebar"] label { margin-bottom: 2px; font-size: 13px; }
+66: </style>""", unsafe_allow_html=True)
+67: 
+68: 
+69: # ── Helpers ──
+70: def get_signal_stars(bottom_score):
+71:     if bottom_score >= 90: return "⭐⭐⭐⭐⭐"
+72:     elif bottom_score >= 80: return "⭐⭐⭐⭐"
+73:     elif bottom_score >= 70: return "⭐⭐⭐"
+74:     elif bottom_score >= 60: return "⭐⭐"
+75:     return "⭐"
+76: 
+77: def get_signal_status(signal, latest_price):
+78:     try:
+79:         latest_price = float(latest_price)
+80:     except (ValueError, TypeError):
+
+--- Lines 240-260 (tab/layout area) ---
+240:         st.success("缓存已清理！")
+241:         st.rerun()
+242: 
+243:     st.caption(f"QMT: {'🟢在线' if qmt_client.available else '🟡Mock'}")
+244: 
+245: 
+246: # ═══════════════════════ Main Layout ═══════════════════════
+247: 
+248: dragon = sort_signals_by_bottom_score(
+249:     [s for s in st.session_state.dragon_signals if s.get("score",0) >= 70], quotes)
+250: vcp = sort_signals_by_bottom_score(
+251:     [s for s in st.session_state.vcp_signals if s.get("score",0) >= 30], quotes)
+252: 
+253: tab1, tab2, tab3, tab4 = st.tabs(["📡 信号面板", "📊 策略仪表盘", "📜 历史信号", "🔍 Chokepoint选股"])
+254: 
+255: with tab1:
+256:     left_col, right_col = st.columns([35, 65])
+257: 
+258:     with left_col:
+259:         st.subheader(f"🐉 龙回潮 ({len(dragon)})")
+260:         render_signal_list(dragon, "dragon", quotes)

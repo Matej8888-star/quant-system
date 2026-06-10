@@ -37,8 +37,8 @@ news_cache = {}
 
 # ═══════════════════════ Retry Decorator ═══════════════════════
 
-def retry(max_retries=3, delay=1):
-    """API request retry decorator with exponential backoff."""
+def retry(max_retries=2, delay=0.5):
+    """API request retry decorator with fast fallback."""
     def decorator(func):
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
@@ -47,12 +47,10 @@ def retry(max_retries=3, delay=1):
                     return func(*args, **kwargs)
                 except Exception as e:
                     if i == max_retries - 1:
-                        logger.error(f"{func.__name__} failed after {max_retries} retries: {e}", exc_info=True)
-                        raise
-                    wait = delay * (2 ** i)
-                    logger.warning(f"{func.__name__} attempt {i+1} failed, retrying in {wait}s: {e}")
-                    time.sleep(wait)
-            return None
+                        logger.warning(f"{func.__name__} failed after {max_retries} retries: {e}")
+                    else:
+                        time.sleep(delay)
+            return []
         return wrapper
     return decorator
 
@@ -348,7 +346,25 @@ def calc_bottom_start_score(signal, quote):
     )
 
 
-def enrich_signal_with_chokepoint(signal):
+def enrich_signal_with_chokepoint(signal, fast=False):
+    """Add Chokepoint scoring. fast=True: static scores only, no news API."""
+    if fast:
+        code = signal["code"]
+        info = STOCK_CHOKEPOINT_MAP.get(code, {})
+        industry = info.get("industry", "其他")
+        chokepoint = info.get("chokepoint", "其他")
+        base = CHOKEPOINT_FRAMEWORK.get(industry, {}).get(chokepoint, {}).get("score", 70)
+        enriched = signal.copy()
+        enriched["chokepoint_score"] = base
+        enriched["base_chokepoint_score"] = base
+        enriched["news_score"] = 0
+        enriched["transmitted_score"] = 0
+        enriched["industry"] = industry
+        enriched["chokepoint"] = chokepoint
+        enriched["_chain"] = industry
+        enriched["news_list"] = []
+        return enriched
+
     cp_score, industry, chokepoint, news_list = calc_chokepoint_score(signal["code"])
     ns = ts = 0
     if signal["code"] in news_cache:
@@ -367,8 +383,8 @@ def enrich_signal_with_chokepoint(signal):
     return enriched
 
 
-def sort_signals_by_bottom_score(signals, quotes):
-    enriched = [enrich_signal_with_chokepoint(s) for s in signals]
+def sort_signals_by_bottom_score(signals, quotes, fast=False):
+    enriched = [enrich_signal_with_chokepoint(s, fast=fast) for s in signals]
     for s in enriched:
         s["bottom_start_score"] = calc_bottom_start_score(s, quotes.get(s["code"], {}))
     enriched.sort(key=lambda x: x["bottom_start_score"], reverse=True)

@@ -1,0 +1,1 @@
+{"asctime": "2026-06-08 11:42:51,856", "name": "crows.trade", "levelname": "INFO", "message": "{\"event\": \"Trade executed | order=T001 | stock=000001 | BUY 1000@15.32 | FILLED\", \"logger\": \"crows.trade\", \"level\": \"info\", \"timestamp\": \"2026-06-08 03:42:51\"}"}

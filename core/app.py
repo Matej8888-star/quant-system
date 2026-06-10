@@ -179,18 +179,21 @@ with st.sidebar:
 
     # Scan with progress
     if st.button("🚀 全景扫描", type="primary", use_container_width=True):
-        pbar = st.progress(0); stxt = st.empty()
-        stxt.text("获取全市场股票列表..."); pbar.progress(10)
-        dragon, vcp = run_full_scan()
-        stxt.text("扫描龙回潮+VCP信号..."); pbar.progress(50)
-        st.session_state.dragon_signals = sort_signals_by_bottom_score(
-            [enrich_signal_with_chokepoint(s) for s in dragon], quotes)
-        st.session_state.vcp_signals = sort_signals_by_bottom_score(
-            [enrich_signal_with_chokepoint(s) for s in vcp], quotes)
-        pbar.progress(100); stxt.text("")
-        st.success(f"龙回潮 {len(dragon)} + VCP {len(vcp)} 信号")
-        save_scan_history(dragon, vcp)
-        st.rerun()
+        try:
+            pbar = st.progress(0); stxt = st.empty()
+            stxt.text("获取全市场股票列表..."); pbar.progress(10)
+            dragon, vcp = run_full_scan()
+            stxt.text("扫描龙回潮+VCP信号..."); pbar.progress(50)
+            st.session_state.dragon_signals = sort_signals_by_bottom_score(
+                [enrich_signal_with_chokepoint(s, fast=True) for s in dragon], quotes, fast=True)
+            st.session_state.vcp_signals = sort_signals_by_bottom_score(
+                [enrich_signal_with_chokepoint(s, fast=True) for s in vcp], quotes, fast=True)
+            pbar.progress(100); stxt.text("")
+            st.success(f"龙回潮 {len(dragon)} + VCP {len(vcp)} 信号")
+            save_scan_history(dragon, vcp)
+        except Exception as e:
+            st.error(f"扫描失败: {e}")
+            import traceback; st.code(traceback.format_exc())
 
     st.markdown("<hr style='margin:16px 0;'>", unsafe_allow_html=True)
     st.markdown("<h4 style='margin-bottom:10px;'>🔍 信号筛选</h4>", unsafe_allow_html=True)
@@ -246,9 +249,9 @@ with st.sidebar:
 # ═══════════════════════ Main Layout ═══════════════════════
 
 dragon = sort_signals_by_bottom_score(
-    [s for s in st.session_state.dragon_signals if s.get("score",0) >= 70], quotes)
+    [s for s in st.session_state.dragon_signals if s.get("score",0) >= 70], quotes, fast=True)
 vcp = sort_signals_by_bottom_score(
-    [s for s in st.session_state.vcp_signals if s.get("score",0) >= 30], quotes)
+    [s for s in st.session_state.vcp_signals if s.get("score",0) >= 30], quotes, fast=True)
 
 tab1, tab2, tab3, tab4 = st.tabs(["📡 信号面板", "📊 策略仪表盘", "📜 历史信号", "🔍 Chokepoint选股"])
 
@@ -436,8 +439,12 @@ with tab4:
 if __name__ == "__main__":
     if not st.session_state.dragon_signals and not st.session_state.vcp_signals:
         with st.spinner("首次扫描中..."):
-            dragon, vcp = run_full_scan()
-            st.session_state.dragon_signals = [enrich_signal_with_chokepoint(s) for s in dragon]
-            st.session_state.vcp_signals = [enrich_signal_with_chokepoint(s) for s in vcp]
+            try:
+                dragon, vcp = run_full_scan()
+                st.session_state.dragon_signals = [enrich_signal_with_chokepoint(s, fast=True) for s in dragon]
+                st.session_state.vcp_signals = [enrich_signal_with_chokepoint(s) for s in vcp]
+            except Exception as e:
+                st.error(f"首次扫描失败: {e}")
 
 st.caption(f"量价共振 v5.0 | 全功能统一面板 | {datetime.now():%Y-%m-%d %H:%M}")
+# v5.0.1 fast-scan

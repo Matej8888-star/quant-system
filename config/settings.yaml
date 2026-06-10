@@ -1,0 +1,175 @@
+# CROWS 系统主配置文件
+# 版本: v1.0
+# 所有可配置项必须在此文件中定义，禁止硬编码
+
+# ── 系统基本信息 ──
+system:
+  name: "CROWS"
+  version: "1.0.0"
+  mode: "paper_trading"  # paper_trading | live_trading
+  log_level: "INFO"       # DEBUG | INFO | WARNING | ERROR | CRITICAL
+
+# ── 数据源配置 ──
+data_sources:
+  qmt:
+    enabled: true
+    path: "D:\\国金证券QMT交易端\\bin.x64"
+    heartbeat_interval: 10    # 心跳检测间隔(秒)
+    timeout: 30               # 超时判定断开(秒)
+    max_reconnect: 5          # 最大重连次数
+    price_check_interval: 300 # 价格一致性校验间隔(秒)
+    price_diff_warning: 0.5   # 价格差异告警阈值(%)
+    price_diff_switch: 1.0    # 价格差异切换阈值(%)
+
+  tushare:
+    enabled: true
+    token: "${TUSHARE_TOKEN}"
+    role: "backup"            # backup | primary
+
+  eastmoney:
+    enabled: true
+    request_interval_min: 2   # 最小请求间隔(秒)
+    request_interval_max: 5   # 最大请求间隔(秒)
+    rate_limit_per_minute: 30 # 每分钟最大请求数
+
+# ── Redis配置 ──
+redis:
+  host: "127.0.0.1"
+  port: 6379
+  db: 0
+  quote_ttl: 1               # 行情缓存过期时间(秒)
+
+# ── 数据库配置 ──
+database:
+  sqlite_path: "data/crows.db"
+  parquet_base: "data/kline"
+  backup_interval_hours: 24
+  retention:
+    kline_1min_days: 365
+    kline_5min_days: 730
+    kline_daily_days: 0       # 0=永久
+    news_days: 730
+    sentiment_days: 365
+    trade_logs_days: 0        # 0=永久
+
+# ── 交易参数 ──
+trading:
+  initial_capital: 100000.0    # 初始资金
+  market: ["SH", "SZ"]         # 交易市场
+  exclude_boards: ["北交所"]    # 排除板块
+  exclude_st: true             # 排除ST
+  trading_hours:
+    morning_start: "09:30"
+    morning_end: "11:30"
+    afternoon_start: "13:00"
+    afternoon_end: "15:00"
+    new_order_deadline: "14:45" # 禁止新开仓时间
+
+  costs:
+    stamp_tax: 0.001           # 印花税(卖出)
+    commission: 0.00025        # 佣金(买卖双向)
+    transfer_fee: 0.00001      # 过户费(沪市)
+    exchange_fee: 0.0000487    # 经手费
+    regulatory_fee: 0.00002    # 证管费
+
+  slippage:
+    model: "volume_proportional" # fixed | percentage | volume_proportional
+    fixed_ticks: 2
+    percentage: 0.001
+    volume_factor: 0.1
+
+# ── 风险控制参数 ──
+risk_control:
+  pre_trade:
+    max_single_position_pct: 20      # 单票仓位上限(%)
+    max_sector_position_pct: 40      # 板块仓位上限(%)
+    max_total_position_pct: 80       # 总仓位上限(%)
+    max_top3_position_pct: 50        # 前3重仓上限(%)
+    min_daily_amount: 50000000       # 最低日均成交额
+    max_daily_trades: 5              # 单日最大交易次数
+    max_daily_buy_pct_of_volume: 1.0 # 买入额不超过日均成交额1%
+    limit_up_buy_ratio: 0.10         # 涨停板买入不超过卖一量10%
+    limit_down_sell_ratio: 0.10      # 跌停板卖出不超过买一量10%
+
+  intra_trade:
+    single_stop_loss_pct: 5.0        # 单笔止损线(%)
+    daily_stop_loss_pct: 5.0         # 单日止损线(%)
+    strategy_stop_loss_pct: 3.0      # 策略级熔断线(%)
+    consecutive_loss_count: 3        # 连续亏损次数触发暂停
+    index_drop_light_pct: 3.0        # 大盘初级熔断(%)
+    index_drop_heavy_pct: 5.0        # 大盘黑天鹅(%)
+    black_swan_limit_down_count: 100 # 全市场跌停数黑天鹅阈值
+    data_disconnect_seconds: 30      # 行情断连触发暂停(秒)
+    abnormal_volatility_pct: 5.0     # 异常波动阈值(%/分钟)
+
+  post_trade:
+    sharpe_warning: 0.5              # 夏普比率预警线
+    underperform_days: 10            # 连续跑输基准天数
+    underperform_threshold: 5.0      # 跑输阈值(%)
+
+# ── 策略参数 ──
+strategy:
+  factor_weights:
+    technical: 0.35
+    sentiment: 0.35
+    news: 0.30
+
+  signal:
+    buy_threshold: 0.7        # 买入信号阈值
+    sell_threshold: -0.3      # 卖出信号阈值
+    force_sell_threshold: -0.7
+    double_confirm: true      # 双重确认(连续2周期)
+    expire_minutes: 30        # 信号过期时间(分钟)
+
+  dynamic_weight:
+    enabled: true
+    adjust_frequency: "monthly"
+    lookback_months: 3
+    smoothing_factor: 0.7
+    min_weight: 0.10
+    max_weight: 0.45
+
+  factor_validation:
+    ic_threshold: 0.03
+    ir_threshold: 0.5
+    ic_decay_days: 5
+    ic_decay_threshold: 0.02
+    degrade_after_months: 3
+    degrade_multiplier: 0.5
+
+# ── 回测参数 ──
+backtest:
+  initial_capital: 100000.0
+  train_ratio: 0.7            # 样本内比例
+  rolling_window_years: 2
+  rolling_step_months: 1
+  min_trades_out_sample: 100
+  overfit_threshold: 0.5      # 样本外/样本内夏普比<此值=过拟合
+  parameter_sensitivity_range: 0.20
+  parameter_sensitivity_threshold: 0.30
+
+# ── 监控与告警 ──
+monitoring:
+  data_delay_warning_seconds: 10
+  strategy_timeout_seconds: 30
+  slippage_warning_multiplier: 2.0
+
+alerting:
+  channels:
+    feishu:
+      enabled: true
+      webhook: "${FEISHU_WEBHOOK}"
+
+  levels:
+    L1_info:
+      channels: []
+      response_hours: null
+    L2_warning:
+      channels: ["feishu"]
+      response_hours: 4
+    L3_severe:
+      channels: ["feishu"]
+      response_minutes: 30
+    L4_critical:
+      channels: ["feishu"]
+      response_minutes: 0  # 立即

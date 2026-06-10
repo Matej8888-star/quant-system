@@ -1,0 +1,37 @@
+=== Lines 165-200 ===
+165:         if st.button(label, key=btn_key, use_container_width=True,
+166:                      type="primary" if is_sel else "secondary"):
+167:             st.session_state.selected_signal = s
+168:             st.session_state.selected_type = signal_type
+169:             st.rerun()
+170: 
+171: 
+172: # ═══════════════════════ Sidebar ═══════════════════════
+173: 
+174: quotes = qmt_client.get_realtime_quotes()
+175: check_all_alerts(quotes)
+176: 
+177: with st.sidebar:
+178:     st.markdown("<h2 style='text-align:center;margin-bottom:16px;'>📡 信号面板</h2>", unsafe_allow_html=True)
+179: 
+180:     # Scan with progress
+181:     if st.button("🚀 全景扫描", type="primary", use_container_width=True):
+182:         pbar = st.progress(0); stxt = st.empty()
+183:         stxt.text("获取全市场股票列表..."); pbar.progress(10)
+184:         dragon, vcp = run_full_scan()
+185:         stxt.text("扫描龙回潮+VCP信号..."); pbar.progress(50)
+186:         st.session_state.dragon_signals = sort_signals_by_bottom_score(
+187:             [enrich_signal_with_chokepoint(s) for s in dragon], quotes)
+188:         st.session_state.vcp_signals = sort_signals_by_bottom_score(
+189:             [enrich_signal_with_chokepoint(s) for s in vcp], quotes)
+190:         pbar.progress(100); stxt.text("")
+191:         st.success(f"龙回潮 {len(dragon)} + VCP {len(vcp)} 信号")
+192:         save_scan_history(dragon, vcp)
+193:         st.rerun()
+194: 
+195:     st.markdown("<hr style='margin:16px 0;'>", unsafe_allow_html=True)
+196:     st.markdown("<h4 style='margin-bottom:10px;'>🔍 信号筛选</h4>", unsafe_allow_html=True)
+197: 
+198:     strategy_filter = st.multiselect("策略类型", ["龙回潮","VCP"], default=["龙回潮","VCP"])
+199:     min_strat = st.slider("最低策略评分", 50, 100, 70)
+200:     min_cp = st.slider("最低主线评分", 70, 100, 70)

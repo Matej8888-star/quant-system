@@ -1,0 +1,39 @@
+# CROWS 风控引擎热配置
+# 修改后无需重启，下个巡检周期自动生效
+
+# ── 事前风控 (Pre-Trade) ──
+pre_trade:
+  max_single_position_pct: 20       # RC-PRE-05 单票仓位上限(%)
+  max_sector_position_pct: 40       # RC-PRE-06 板块仓位上限(%)
+  max_total_position_pct: 80        # RC-PRE-07 总仓位上限(%)
+  max_top3_position_pct: 50         # RC-PRE-12 前3重仓上限(%)
+  min_daily_amount: 50000000        # RC-PRE-04 最低日均成交额
+  max_daily_trades: 5               # RC-PRE-08 单日最大交易次数
+  max_daily_buy_pct_of_volume: 1.0  # RC-PRE-11 买入额/日均成交额上限(%)
+  limit_up_buy_ratio: 0.10          # RC-PRE-09 涨停买入限制(卖一占比)
+  limit_down_sell_ratio: 0.10       # RC-PRE-10 跌停卖出限制(买一占比)
+  overnight_deadline: "14:45"       # RC-PRE-13 隔夜风控截止时间
+  strategy_daily_loss_pct: 3.0      # RC-PRE-14 策略日亏熔断线(%)
+
+# ── 事中风控 (Intra-Trade) ──
+intra_trade:
+  single_stop_loss_pct: 5.0         # RC-INTRA-01 单笔止损线(%)
+  daily_stop_loss_pct: 5.0          # RC-INTRA-02 单日止损线(%)
+  consecutive_loss_count: 3         # RC-INTRA-03 连续亏损次数
+  index_drop_light_pct: 3.0         # RC-INTRA-04 大盘初级熔断(%)
+  index_drop_heavy_pct: 5.0         # RC-INTRA-05 黑天鹅清仓线(%)
+  black_swan_limit_down_count: 100  # RC-INTRA-05 跌停数量黑天鹅阈值
+  data_disconnect_seconds: 30       # RC-INTRA-06 行情断连阈值(秒)
+  abnormal_volatility_pct: 5.0      # RC-INTRA-07 异常波动阈值(%/分钟)
+  strategy_timeout_seconds: 30      # RC-INTRA-08 策略超时阈值(秒)
+
+# ── 监控配置 ──
+monitor:
+  check_interval_seconds: 5          # 巡检间隔(秒)
+  alert_cooldown_seconds: 60         # 同股票告警冷却(秒)
+
+# ── 审计配置 ──
+audit:
+  retain_days: 0                    # 0=永久保留
+  daily_report_enabled: true
+  report_time: "16:00"              # 每日报告生成时间

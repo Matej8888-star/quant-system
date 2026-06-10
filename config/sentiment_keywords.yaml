@@ -1,0 +1,170 @@
+# CROWS 新闻情绪分析 - 关键词词典 v1.0
+# 第一版采用关键词规则匹配，准确率约70%
+# 预留 BaseSentimentAnalyzer 抽象基类，后续可升级为NLP模型
+
+# ── 事件等级权重 ──
+event_weights:
+  merger_acquisition: 0.90    # 并购重组
+  earnings_surprise: 0.85     # 业绩超预期
+  policy_support: 0.80        # 政策扶持
+  new_product: 0.75           # 新产品/技术突破
+  large_contract: 0.70        # 大额合同/中标
+  industry_news: 0.50         # 行业新闻
+  executive_change: 0.40      # 高管变动
+  routine_announcement: 0.20  # 例行公告
+
+# ── 正面关键词 (53个) ──
+positive:
+  # 业绩类
+  - {keyword: "业绩预增", weight: 0.9}
+  - {keyword: "业绩超预期", weight: 0.9}
+  - {keyword: "净利润增长", weight: 0.8}
+  - {keyword: "营收增长", weight: 0.8}
+  - {keyword: "扭亏为盈", weight: 0.85}
+  - {keyword: "业绩大幅增长", weight: 0.9}
+  - {keyword: "利润翻倍", weight: 0.85}
+  - {keyword: "业绩预告大幅上升", weight: 0.8}
+
+  # 订单/合同类
+  - {keyword: "中标", weight: 0.7}
+  - {keyword: "签订合同", weight: 0.65}
+  - {keyword: "大额订单", weight: 0.75}
+  - {keyword: "战略合作", weight: 0.6}
+  - {keyword: "签署协议", weight: 0.55}
+  - {keyword: "获得订单", weight: 0.65}
+
+  # 技术/产品类
+  - {keyword: "技术突破", weight: 0.8}
+  - {keyword: "新产品发布", weight: 0.7}
+  - {keyword: "研发成功", weight: 0.75}
+  - {keyword: "专利授权", weight: 0.6}
+  - {keyword: "量产", weight: 0.7}
+  - {keyword: "核心技术", weight: 0.65}
+
+  # 资本运作类
+  - {keyword: "回购", weight: 0.6}
+  - {keyword: "增持", weight: 0.65}
+  - {keyword: "高分红", weight: 0.55}
+  - {keyword: "股权激励", weight: 0.5}
+  - {keyword: "定增", weight: 0.4}
+  - {keyword: "并购", weight: 0.7}
+  - {keyword: "重组", weight: 0.7}
+  - {keyword: "资产注入", weight: 0.75}
+
+  # 政策/行业类
+  - {keyword: "政策扶持", weight: 0.8}
+  - {keyword: "国家支持", weight: 0.75}
+  - {keyword: "产业政策", weight: 0.7}
+  - {keyword: "行业景气", weight: 0.6}
+  - {keyword: "供需紧张", weight: 0.7}
+  - {keyword: "供不应求", weight: 0.7}
+  - {keyword: "涨价", weight: 0.65}
+  - {keyword: "需求旺盛", weight: 0.65}
+
+  # 资金/机构类
+  - {keyword: "机构买入", weight: 0.6}
+  - {keyword: "北向资金增持", weight: 0.55}
+  - {keyword: "机构调研", weight: 0.5}
+  - {keyword: "券商推荐", weight: 0.4}
+  - {keyword: "目标价上调", weight: 0.55}
+  - {keyword: "评级上调", weight: 0.5}
+
+  # 市场表现类
+  - {keyword: "涨停", weight: 0.5}
+  - {keyword: "突破新高", weight: 0.55}
+  - {keyword: "底部放量", weight: 0.5}
+  - {keyword: "资金流入", weight: 0.45}
+  - {keyword: "主力资金净流入", weight: 0.5}
+
+  # 公司治理类
+  - {keyword: "获得奖项", weight: 0.3}
+  - {keyword: "入选指数", weight: 0.35}
+  - {keyword: "通过认证", weight: 0.4}
+  - {keyword: "产能扩张", weight: 0.6}
+  - {keyword: "新产线投产", weight: 0.65}
+
+# ── 负面关键词 (56个) ──
+negative:
+  # 业绩类
+  - {keyword: "业绩预亏", weight: -0.9}
+  - {keyword: "业绩不及预期", weight: -0.85}
+  - {keyword: "净利润下滑", weight: -0.8}
+  - {keyword: "营收下降", weight: -0.75}
+  - {keyword: "亏损扩大", weight: -0.9}
+  - {keyword: "业绩变脸", weight: -0.9}
+  - {keyword: "业绩预告大幅下降", weight: -0.85}
+
+  # 监管/处罚类
+  - {keyword: "立案调查", weight: -0.95}
+  - {keyword: "监管函", weight: -0.85}
+  - {keyword: "行政处罚", weight: -0.9}
+  - {keyword: "通报批评", weight: -0.8}
+  - {keyword: "退市风险", weight: -0.95}
+  - {keyword: "财务造假", weight: -1.0}
+  - {keyword: "信息披露违规", weight: -0.9}
+  - {keyword: "内幕交易", weight: -1.0}
+  - {keyword: "强制退市", weight: -1.0}
+
+  # 减持/质押类
+  - {keyword: "减持", weight: -0.75}
+  - {keyword: "大股东减持", weight: -0.8}
+  - {keyword: "清仓减持", weight: -0.9}
+  - {keyword: "高比例质押", weight: -0.7}
+  - {keyword: "被动减持", weight: -0.8}
+  - {keyword: "质押爆仓", weight: -0.9}
+
+  # 经营风险类
+  - {keyword: "停产", weight: -0.85}
+  - {keyword: "重大事故", weight: -0.95}
+  - {keyword: "爆炸", weight: -1.0}
+  - {keyword: "火灾", weight: -1.0}
+  - {keyword: "产品召回", weight: -0.85}
+  - {keyword: "质量问题", weight: -0.7}
+  - {keyword: "客户流失", weight: -0.65}
+  - {keyword: "核心人员离职", weight: -0.6}
+
+  # 财务风险类
+  - {keyword: "债务违约", weight: -0.95}
+  - {keyword: "资金链断裂", weight: -0.95}
+  - {keyword: "商誉减值", weight: -0.85}
+  - {keyword: "资产减值", weight: -0.8}
+  - {keyword: "担保风险", weight: -0.75}
+  - {keyword: "账户冻结", weight: -0.9}
+  - {keyword: "诉讼", weight: -0.7}
+  - {keyword: "仲裁", weight: -0.6}
+
+  # 市场表现类
+  - {keyword: "跌停", weight: -0.6}
+  - {keyword: "破发", weight: -0.55}
+  - {keyword: "资金流出", weight: -0.4}
+  - {keyword: "主力资金净流出", weight: -0.45}
+  - {keyword: "评级下调", weight: -0.5}
+  - {keyword: "目标价下调", weight: -0.5}
+
+  # 行业/宏观类
+  - {keyword: "产能过剩", weight: -0.65}
+  - {keyword: "需求萎缩", weight: -0.65}
+  - {keyword: "价格战", weight: -0.7}
+  - {keyword: "降价", weight: -0.55}
+  - {keyword: "政策收紧", weight: -0.7}
+  - {keyword: "贸易摩擦", weight: -0.6}
+
+# ── 否定词列表 ──
+negation_words:
+  - "不"
+  - "没有"
+  - "未"
+  - "否认"
+  - "澄清"
+  - "辟谣"
+  - "不会"
+  - "尚未"
+  - "不予"
+  - "暂不"
+
+# ── 情绪计算公式 ──
+# 最终得分 = (正面数 - 负面数) / (总数 + 1) × 事件权重 × exp(-已过小时数 / 24)
+# 范围: [-1, 1]
+formula:
+  smoothing_denominator_offset: 1   # 分母偏移量(避免除零)
+  time_decay_half_life_hours: 24    # 时效性半衰期(小时)
