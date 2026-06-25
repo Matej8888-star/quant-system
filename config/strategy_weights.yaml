@@ -1,0 +1,113 @@
+# Strategy Weights — Production v3.1-stable
+# 2026-06-12: Rollback from v4.0 dynamic to fixed position sizing
+# Dynamic sentiment tiers reserved but DEACTIVATED by default
+
+strategies:
+  vcp:
+    enabled: true
+    weight: 1.0
+    min_score: 55
+    single_pct: 0.15       # Single-stock cap
+
+  retreat:
+    enabled: false  # 2026-06-15: REMOVED (audit: -43.15% Sharpe -1.93)
+    weight: 1.0
+    min_score: 65
+    single_pct: 0.10
+
+  one_two:
+    enabled: true
+    weight: 1.0
+    min_score: 55
+    single_pct: 0.10
+
+  tail_market:
+    enabled: false  # 2026-06-15: REMOVED (audit: -4.46% Sharpe -0.08)
+    weight: 1.0
+    min_score: 55
+    single_pct: 0.10
+
+  trend_follow:
+    enabled: false  # 2026-06-15: TUNED offline (missing exit logic)
+    weight: 1.0
+    min_score: 55
+    single_pct: 0.12
+
+  chokepoint:
+    enabled: true
+    weight: 1.0
+    min_score: 55
+    single_pct: 0.0        # Rating only, no standalone signals
+
+# ── Position Sizing (fixed, v3.1-stable) ──
+# Dynamic 5-tier sentiment is RESERVED but DEACTIVATED.
+# To activate: set dynamic_sentiment.enabled = true
+# Only activate in confirmed bull markets.
+
+dynamic_sentiment:
+  enabled: false            # Default: OFF
+  # When ON, uses these tiers (reserved):
+  #   deep_freeze: cap=10% min_score=75  (zt_ratio < 0.5)
+  #   freezing:    cap=15% min_score=65  (zt_ratio 0.5-2)
+  #   cautious:    cap=35% min_score=55  (zt_ratio 2-5)
+  #   normal:      cap=65% min_score=50  (zt_ratio 5-10)
+  #   hot:         cap=90% min_score=45  (zt_ratio > 10)
+
+chokepoint_enhancement:
+  enabled: true
+  multiplier:
+    S: 1.5
+    A: 1.2
+    B: 1.0
+    C: 0.7
+    D: 0.3
+
+# ── Auction One-Two (disabled by default, v3.1-stable pure mode) ──
+auction:
+  enabled: false        # Master switch: false = v3.1-stable behavior unchanged
+  shadow_mode: true     # true = log only, false = real trading (future)
+  max_positions: 5
+  single_position_pct: 0.20
+  feishu_prefix: "【一进二】"
+
+# ── DataOps — daily data pipeline (2026-06-16) ──
+data_ops:
+  enabled: true
+  schedule: "17:30"
+
+  # D-disk project data paths
+  project_data_root: "D:/stock-monitor"
+  daily_data_path: "D:/stock-monitor/data/raw_akshare/stock_info"
+  financial_data_path: "D:/stock-monitor/data/raw_akshare/financial"
+  sector_data_path: "D:/stock-monitor/data/raw_akshare/sector"
+  news_data_path: "D:/stock-monitor/data/raw_akshare/news"
+  reports_path: "D:/stock-monitor/reports"
+  logs_path: "D:/stock-monitor/logs"
+
+  # E-disk raw data paths
+  raw_data_root: "E:/quant_data"
+  minute_data_path: "E:/quant_data/raw/1m"
+  qmt_backup_path: "E:/quant_data/qmt_backup"
+  archive_path: "E:/quant_data/archive"
+
+  # Feature toggles
+  qmt_backup: true
+  l2_backup: false
+  auto_backtest: true
+  quality_check: true
+  archive_data: true
+
+  # Data source priority
+  primary_source: "qmt"
+  backup_source: "akshare"
+
+  # Alert thresholds
+  alert_threshold:
+    win_rate: 0.40
+    sharpe: 0.30
+    stale_financial: 0.30
+    missing_minute_pct: 0.10
+
+  # Emergency catch-up
+  force_backup_on_missing: true
+  max_data_lag_days: 5

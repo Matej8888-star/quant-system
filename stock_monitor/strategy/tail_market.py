@@ -7,6 +7,7 @@ Mode 3: 全天强势高位横盘 (all-day strong + high-level consolidation)
 All approximations from daily OHLCV data. Exit next day at open (T+1 morning).
 """
 import numpy as np
+from typing import List, Optional
 import pandas as pd
 from dataclasses import dataclass
 
@@ -48,7 +49,7 @@ class TailMarketConfig:
 DEFAULT_CONFIG = TailMarketConfig()
 
 
-def detect_mode1(df: pd.DataFrame, cfg: TailMarketConfig | None = None) -> dict | None:
+def detect_mode1(df: pd.DataFrame, cfg: Optional[TailMarketConfig] = None) -> Optional[dict]:
     """Mode 1: 尾盘放量直线拉升 — volume surge with price breakout."""
     cfg = cfg or DEFAULT_CONFIG
     n = len(df)
@@ -110,7 +111,7 @@ def detect_mode1(df: pd.DataFrame, cfg: TailMarketConfig | None = None) -> dict 
     }
 
 
-def detect_mode2(df: pd.DataFrame, cfg: TailMarketConfig | None = None) -> dict | None:
+def detect_mode2(df: pd.DataFrame, cfg: Optional[TailMarketConfig] = None) -> Optional[dict]:
     """Mode 2: 尾盘缩量回踩支撑 — volume shrink + pullback + recovery."""
     cfg = cfg or DEFAULT_CONFIG
     n = len(df)
@@ -188,7 +189,7 @@ def detect_mode2(df: pd.DataFrame, cfg: TailMarketConfig | None = None) -> dict 
     }
 
 
-def detect_mode3(df: pd.DataFrame, cfg: TailMarketConfig | None = None) -> dict | None:
+def detect_mode3(df: pd.DataFrame, cfg: Optional[TailMarketConfig] = None) -> Optional[dict]:
     """Mode 3: 全天强势高位横盘 — all-day strength + high consolidation."""
     cfg = cfg or DEFAULT_CONFIG
     n = len(df)
@@ -262,7 +263,7 @@ def _estimate_turnover(df: pd.DataFrame) -> float:
     return float(volume / 5e8 * 100)
 
 
-def scan_all_modes(df: pd.DataFrame, cfg: TailMarketConfig | None = None) -> list[dict]:
+def scan_all_modes(df: pd.DataFrame, cfg: Optional[TailMarketConfig] = None) -> List[dict]:
     """Scan a stock for all three modes. Returns list of signals found."""
     cfg = cfg or DEFAULT_CONFIG
     signals = []

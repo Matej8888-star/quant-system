@@ -1,0 +1,82 @@
+# SAES Skill Integration — 8-Skill Dispatch Configuration
+# ECC v1.1 — Skill hooks for the evolution pipeline.
+# ALL skills default to enabled: false (zero-intrusion baseline).
+
+skills:
+  # Master switch — when false, all skill dispatch is skipped
+  enabled: false
+
+  # Claude Code CLI path (may be "claude" or absolute path)
+  cli_path: "claude"
+
+  # Default timeout in seconds
+  timeout: 60
+
+  # Number of retries before degrading
+  retry: 1
+
+  # ── 8 Skill Sub-Configs ──
+
+  writing-plans:
+    enabled: false
+    timeout: 60
+    priority: 0
+    description: "Gen N 开始前 — 生成该代执行计划"
+
+  executing-plans:
+    enabled: false
+    timeout: 0  # inherits backtest wall-clock time
+    priority: 1
+    description: "回测执行中 — 批量回测编排"
+
+  verification-before-completion:
+    enabled: false
+    timeout: 120
+    priority: 2
+    description: "回测完成后 — 校验结果（脏数据/未来函数/异常）"
+
+  systematic-debugging:
+    enabled: false
+    timeout: 180
+    priority: 3
+    description: "发现异常时 — 错误诊断与修复建议"
+
+  code-review:
+    enabled: false
+    timeout: 120
+    priority: 4
+    description: "新 DNA 生成后 — 过拟合/数据泄露审查"
+
+  spreadsheets:
+    enabled: false
+    timeout: 30
+    priority: 5
+    description: "每代结束时 — 迭代对比表格导出"
+
+  git-worktrees:
+    enabled: false
+    timeout: 30
+    priority: 6
+    description: "每代结束时 — 代码快照与版本隔离"
+
+  memory:
+    enabled: false
+    timeout: 30
+    priority: 7
+    description: "全程注入 — 上下文记忆注入"
+
+# ── Guard Rails ──
+guard_rails:
+  # Overfitting detection: Sharpe > threshold AND trades < min_trades
+  overfitting:
+    sharpe_max: 3.0
+    min_trades: 30
+    action: "terminate_dna"  # terminate_dna | warn | log_only
+
+  # Data leakage detection: train/test date overlap
+  data_leakage:
+    check_enabled: true
+    action: "reject"  # reject | warn | log_only
+
+  # Max skill dispatch time per generation (seconds)
+  max_dispatch_seconds: 900

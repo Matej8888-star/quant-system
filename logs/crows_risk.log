@@ -1,1 +1,0 @@
-{"asctime": "2026-06-08 11:42:51,856", "name": "crows.risk", "levelname": "WARNING", "message": "{\"event\": \"Risk check: RC-PRE-01 triggered | stock=600519 | result=REJECTED\", \"logger\": \"crows.risk\", \"level\": \"warning\", \"timestamp\": \"2026-06-08 03:42:51\"}"}

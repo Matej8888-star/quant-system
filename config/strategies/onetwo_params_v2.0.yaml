@@ -1,0 +1,48 @@
+# OneTwo Strategy Parameters — Version 2.0
+# All values match current hardcoded defaults in one_two.py
+# enabled: false → uses hardcoded fallback values
+
+strategy: one_two
+version: "2.0"
+enabled: false
+
+prefilter:
+  min_data_length: 20         # Minimum bars for scan
+  min_close_price: 5.0        # Penny stock filter
+  min_avg_volume: 10000       # Minimum 50-bar avg volume (手)
+
+limit_up:
+  threshold_pct: 0.095        # Daily gain >= 9.5% → limit-up
+
+next_day_gap:
+  min_pct: 0.01               # Minimum next-day gap (+1%)
+  max_pct: 0.07               # Maximum next-day gap (+7%)
+
+seal_score:
+  one_word_board: 30          # Gap-up LU (open==close==high) → strongest
+  t_bar: 20                   # T-bar LU (opened, held)
+  solid_body: 10              # Solid body LU (body >= 5%)
+  late_session: 5             # Late-session LU (small body)
+  body_threshold: 0.05        # Body threshold for solid body classification
+  close_diff_threshold: 0.005 # Close difference threshold for one-word/T-bar
+  low_diff_threshold: 0.99    # Low multiplier for T-bar detection
+
+ma_alignment:
+  bullish_alignment: 10       # MA5 > MA10 > MA20
+  ma5_above_ma20: 5           # MA5 > MA20 only
+
+scoring:
+  base_score: 40              # Base score for any valid setup
+  gap_quality_threshold: 0.04 # Gap threshold for bonus scoring
+  gap_quality_high: 20        # Gap > threshold → bonus
+  gap_quality_low: 10         # Gap ≤ threshold → bonus
+  ma_alignment_max: 10        # Max from MA alignment
+  seal_quality_weight: 0.5    # Seal score multiplier
+  volume_bonus: 10            # Volume surge bonus
+  volume_threshold: 1.2       # LU vol > 5d_avg * threshold → bonus
+  volume_lookback_start: -7   # Volume window start (relative to LU bar)
+  volume_lookback_end: -2     # Volume window end (relative to LU bar)
+
+exit:
+  stop_loss_multiplier: 0.95  # Stop = LU_close * 0.95 (-5%)
+  target_multiplier: 1.10     # Target = LU_close * 1.10 (+10%)

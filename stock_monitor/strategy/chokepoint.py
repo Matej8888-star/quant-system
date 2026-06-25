@@ -8,12 +8,13 @@ Identifies companies with:
 Score 0-100. Combined with Dragon/VCP to amplify signal quality.
 """
 import numpy as np
+from typing import Dict, List
 import pandas as pd
 from collections import defaultdict
 
 
 def build_chokepoint_scores(financials: pd.DataFrame, meta: dict,
-                            all_codes: list[str]) -> dict[str, float]:
+                            all_codes: List[str]) -> Dict[str, float]:
     """Compute Chokepoint Score for all stocks.
 
     Args:

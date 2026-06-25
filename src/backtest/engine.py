@@ -33,6 +33,7 @@ class Order:
 class Position:
     stock_code: str
     volume: int = 0
+    available_shares: int = 0   # T+1: shares sellable today (released at market open)
     avg_cost: float = 0.0
     market_value: float = 0.0
     unrealized_pnl: float = 0.0
@@ -128,6 +129,45 @@ class CostCalculator:
         # 经手费 + 证管费 (双向)
         cost += amount * (cls.EXCHANGE_FEE + cls.REGULATORY_FEE) * (2 if direction in ("BUY", "SELL") else 1)
         return round(cost, 2)
+
+
+# ═══════════════════════ A-Share Trading Rules ═══════════════════════
+
+class AShareRules:
+    """A股 T+1 / 涨跌停 / 停牌 规则"""
+
+    @staticmethod
+    def is_suspended(bar: 'Bar') -> bool:
+        """停牌检测：成交量为0 或 OHLC 全相等且无波动"""
+        if bar.volume <= 0:
+            return True
+        if bar.open == bar.high == bar.low == bar.close and bar.volume < 100:
+            return True
+        return False
+
+    @staticmethod
+    def limit_up_price(prev_close: float, is_st: bool = False) -> float:
+        """涨停价"""
+        rate = 0.05 if is_st else 0.10
+        return round(prev_close * (1 + rate), 2)
+
+    @staticmethod
+    def limit_down_price(prev_close: float, is_st: bool = False) -> float:
+        """跌停价"""
+        rate = 0.05 if is_st else 0.10
+        return round(prev_close * (1 - rate), 2)
+
+    @staticmethod
+    def is_limit_up(bar: 'Bar', prev_close: float, is_st: bool = False) -> bool:
+        """涨停判定：当前价触及涨停价"""
+        limit = AShareRules.limit_up_price(prev_close, is_st)
+        return bar.close >= limit and bar.high >= limit
+
+    @staticmethod
+    def is_limit_down(bar: 'Bar', prev_close: float, is_st: bool = False) -> bool:
+        """跌停判定：当前价触及跌停价"""
+        limit = AShareRules.limit_down_price(prev_close, is_st)
+        return bar.close <= limit and bar.low <= limit
 
 
 # ═══════════════════════ Slippage Model ═══════════════════════
@@ -269,18 +309,21 @@ class BacktestEngine:
             self._current_time = current_time
             self._max_allowed_time = current_time  # Must NOT access data after this
 
-            # Daily reset
+            # Daily reset (T+1 release + counter reset)
             if self._daily_reset_date is None or current_time.date() > self._daily_reset_date:
                 self.account.trade_count = 0
                 self.account.daily_pnl = 0.0
                 self._daily_reset_date = current_time.date()
+                # T+1: release shares bought yesterday for selling today
+                for pos in self.account.positions.values():
+                    pos.available_shares = pos.volume
 
             # Collect current bar for each stock
             bar_dict = {}
             for code, df in self._data.items():
                 idx = self._bar_iterators.get(code, 0)
                 if idx < len(df) and df["time"].iloc[idx] == current_time:
-                    bar_dict[code] = Bar(
+                    bar = Bar(
                         time=current_time,
                         open=df["open"].iloc[idx],
                         high=df["high"].iloc[idx],
@@ -289,6 +332,9 @@ class BacktestEngine:
                         volume=int(df["volume"].iloc[idx]),
                     )
                     self._bar_iterators[code] = idx + 1
+                    # Skip suspended stocks
+                    if not AShareRules.is_suspended(bar):
+                        bar_dict[code] = bar
 
             if not bar_dict:
                 continue
@@ -318,6 +364,13 @@ class BacktestEngine:
         sig_type = signal.get("type", "MARKET")
 
         if direction == "BUY":
+            # Limit-up check: reject buy at limit-up (cannot buy at ceiling)
+            if code in bar_dict:
+                bar = bar_dict[code]
+                # Estimate prev_close from open (simplified; real impl would track it)
+                if bar.close >= bar.open * 1.09 and bar.high >= bar.open * 1.09:
+                    return  # Likely limit-up, skip
+
             approved, adj_vol, reason = self.risk.check_open(
                 self.account, code, price, volume,
                 bar_dict[code].volume if code in bar_dict else None
@@ -367,7 +420,20 @@ class BacktestEngine:
             pos = self.account.positions[code]
             if pos.volume <= 0:
                 return
+
+            # T+1 check: only sell shares that were bought before today
+            if pos.available_shares <= 0:
+                return  # All shares bought today, cannot sell
+
+            # Limit-down check: reject sell at limit-down (cannot sell at floor)
+            if code in bar_dict:
+                bar = bar_dict[code]
+                if bar.close <= bar.open * 0.91 and bar.low <= bar.open * 0.91:
+                    return  # Likely limit-down, skip
+
             sell_vol = min(volume, pos.volume)
+            # T+1: further restrict to available (unlocked) shares
+            sell_vol = min(sell_vol, pos.available_shares)
 
             market_vol = bar_dict[code].volume if code in bar_dict else sell_vol * 10
             exec_price = self.slippage.apply(price, "SELL", sell_vol, market_vol)
@@ -377,6 +443,7 @@ class BacktestEngine:
 
             pnl = (exec_price - pos.avg_cost) * sell_vol
             pos.volume -= sell_vol
+            pos.available_shares -= sell_vol
             pos.realized_pnl += pnl
             self.account.cash += amount - cost
             self.account.consecutive_losses = 0 if pnl > 0 else self.account.consecutive_losses + 1

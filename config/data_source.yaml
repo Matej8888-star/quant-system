@@ -1,0 +1,19 @@
+# Data source configuration for DataOps scheduler
+# Degradation chain: QMT → JQData → LocalCache
+
+sources:
+  primary: qmt
+  backup: jqdata
+  fallback: local_cache    # Replaces akshare (network blocked)
+
+# Local cache fallback configuration
+local_cache:
+  enabled: true            # Enabled 2026-06-19 — L3 fallback active
+  path_1m: "E:\\quant_data\\raw\\1m"
+  path_1d: "E:\\quant_data\\raw\\1d"
+  path_history: "D:\\stock-monitor\\data\\history"
+
+# Health probe settings
+health_probe:
+  timeout: 5               # Seconds per source
+  retries: 2               # Retries before marking unavailable

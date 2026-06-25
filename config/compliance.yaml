@@ -1,0 +1,52 @@
+# Compliance Guard — 铁律自动扫描配置
+# Read-only scanner. Reports violations, never modifies files.
+# Default: disabled. Enable after review.
+
+compliance_guard:
+  enabled: false
+  project_root: "D:/stock-monitor"
+
+  # Which rules to scan
+  scan_rules:
+    rule_1: true    # 新模块默认 enabled:false
+    rule_2: true    # 回归测试 308+ 全过
+    rule_3: true    # 密码/Token 只走环境变量
+    rule_4: true    # 单条指令 ≤ 3000 字符
+    rule_5: true    # 生产环境只读审查
+    rule_7: true    # 任务计划四层防护完整
+    rule_8: true    # 数据降级链不含 akshare
+    rule_9: true    # 原型验证与生产隔离
+
+  # Severity per rule
+  severity:
+    rule_1: WARNING
+    rule_2: CRITICAL
+    rule_3: CRITICAL
+    rule_4: WARNING
+    rule_5: WARNING
+    rule_7: CRITICAL
+    rule_8: CRITICAL
+    rule_9: WARNING
+
+  # Report settings
+  alert_on_pass: false
+  report_path: "reports/compliance_report_{date}.json"
+  max_snippet_length: 50
+
+  # rule_3 patterns (regex — YAML double-quoted with \\ for backslash)
+  password_patterns:
+    - "password\\s*=\\s*[\"'][^\"']{8,}[\"']"
+    - "token\\s*=\\s*[\"'][^\"']{8,}[\"']"
+    - "secret\\s*=\\s*[\"'][^\"']{8,}[\"']"
+    - "api_key\\s*=\\s*[\"'][^\"']{8,}[\"']"
+
+  # rule_3 exclusion keywords (case-insensitive match on value)
+  password_exclusions:
+    - "os.environ"
+    - "os.getenv"
+    - "${"
+    - "placeholder"
+    - "YOUR_"
+    - "mock_"
+    - "test_token"
+    - "test_password"

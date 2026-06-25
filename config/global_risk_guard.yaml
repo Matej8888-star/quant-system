@@ -1,0 +1,19 @@
+# Global Risk Guard — unified hard stop-loss constraints
+# Applied after per-strategy exit logic, before order execution.
+# Default: all disabled. Enable each module after testing.
+
+global_risk_guard:
+  enabled: true
+
+  global_stop_loss:
+    enabled: true
+    threshold: -0.05        # -5.00% single-position hard stop
+
+  daily_loss_circuit:
+    enabled: true
+    threshold: -0.03        # -3.00% daily total loss → reduce positions
+    reduce_to_ratio: 0.30   # Target 30% of existing position size
+
+  overnight_gap_guard:
+    enabled: true
+    threshold: -0.05        # -5.00% gap-down at open triggers immediate exit

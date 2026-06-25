@@ -1,0 +1,29 @@
+# Node Health Monitor — cross-node bidirectional health probing
+# Desktop (192.168.1.81) ↔ Notebook (192.168.1.142)
+# Default: disabled. Enable after network configuration verified.
+
+node_health:
+  enabled: false
+
+  self_check:
+    enabled: true
+    interval_minutes: 5
+    check_items:
+      - qmt_process
+      - scheduled_tasks
+      - data_freshness
+    fails_threshold: 3
+
+  peer_check:
+    enabled: true
+    peer_name: "notebook"
+    peer_ip: "192.168.1.142"
+    peer_type: "ping"       # ping | tcp | http
+    peer_port: null          # tcp/http port (e.g., 5000)
+    interval_minutes: 5
+    timeout_seconds: 3
+    fails_threshold: 3
+
+  alert:
+    via_feishu: true
+    alert_on_recovery: false

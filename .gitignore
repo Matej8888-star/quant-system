@@ -10,17 +10,17 @@ build/
 .venv_qlib/
 .venv*/
 
-# Qlib data and outputs
-qlib_data/
-models/
-results/
-
-# Cache
-*.pkl
-.cache/
-
-# Environment
+# Environment (contains secrets)
 .env
+.env.local
+
+# Claude Code local overrides
+.claude/settings.local.json
+.claude/scheduled_tasks.*
+.claude/SESSION_CONTEXT.md
+
+# Superpowers sessions
+.superpowers/
 
 # IDE
 .vscode/
@@ -31,9 +31,62 @@ results/
 Thumbs.db
 *.exe
 *.zip
-quant/cache/
+
+# Data — large/generated, not version-controlled
+data/
+!data/.gitkeep
+
+# Logs
+logs/
+
+# MLflow
+mlruns/
+
+# Reports (generated)
+reports/
+
+# Exports
+exports/
+
+# Qlib
 qlib_data/
 models/
-mlruns/
-data/limit_up/
-.venv/
+results/
+
+# Cache
+*.pkl
+.cache/
+.pytest_cache/
+
+# SQLite databases
+*.db
+*.db-shm
+*.db-wal
+
+# Generated strategy DNA
+config/strategies/auto/
+
+# Temporary / debug files
+*.tmp.*
+*.bak
+tree*.txt
+core_code_*.txt
+
+# ECC runtime instances
+ecc/agents/
+
+# OpenClaw runtime
+openclaw/
+
+# Memory files
+memory/
+
+# Windows scheduled task exports
+AuctionShadowMode.xml
+StockMonitor_DataOps_Daily.xml
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Node (if any)
+node_modules/

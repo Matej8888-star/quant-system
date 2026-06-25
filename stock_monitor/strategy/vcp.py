@@ -8,6 +8,7 @@ Core logic:
 """
 
 import numpy as np
+from typing import Optional
 import pandas as pd
 from dataclasses import dataclass
 
@@ -113,7 +114,7 @@ def _rsi(close, period=14):
 
 # ── Main Detection ──
 
-def detect_vcp(df: pd.DataFrame, cfg: VCPConfig | None = None) -> dict | None:
+def detect_vcp(df: pd.DataFrame, cfg: Optional[VCPConfig] = None) -> Optional[dict]:
     """Detect VCP pattern in a stock's price history.
 
     Returns dict with pattern details, or None if no pattern found.
@@ -285,7 +286,7 @@ def detect_vcp(df: pd.DataFrame, cfg: VCPConfig | None = None) -> dict | None:
 
 # ── Entry Timing ──
 
-def get_entry_price(df: pd.DataFrame, signal_idx: int, mode: str = 'next_open') -> dict | None:
+def get_entry_price(df: pd.DataFrame, signal_idx: int, mode: str = 'next_open') -> Optional[dict]:
     """Determine actual entry price and date based on timing mode.
 
     Args:
@@ -399,7 +400,7 @@ def simulate_partial_exit(df, entry_idx, entry_px, cfg=None):
 
 # ── Lightweight VCP Score for Fusion Engine (0-15 pts) ──
 
-def score_vcp_quality(df: pd.DataFrame, cfg: VCPConfig | None = None) -> dict:
+def score_vcp_quality(df: pd.DataFrame, cfg: Optional[VCPConfig] = None) -> dict:
     """Fast VCP quality assessment for integration into fusion scorer.
 
     Returns {score: 0-15, has_vcp: bool, details: dict}

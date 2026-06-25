@@ -1,0 +1,42 @@
+# Sentiment Engine — automatic market sentiment classification
+# Four stages: recession → launch → ferment → climax
+# Position ratios:      0.5x      0.8x     1.0x      1.2x
+# Default: disabled. Enable after backtesting validates accuracy.
+
+sentiment_engine:
+  enabled: false
+
+  thresholds:
+    # Limit-up ratio = count(change >= 9.5%) / total
+    limit_up_ratio: 0.03        # 3%  → launch / ferment
+    limit_up_ratio_high: 0.05   # 5%  → climax
+
+    # Limit-down ratio = count(change <= -9.5%) / total
+    limit_down_ratio: 0.01      # 1%  → recession signal
+
+    # Advance/decline ratio = advancers / decliners
+    ad_ratio: 1.5
+    ad_ratio_high: 3.0          # → climax
+
+    # Average change across all stocks (%)
+    avg_change_pct: 0.5         # 0.5% → launch
+    avg_change_pct_high: 1.5    # 1.5%
+
+    # Big-up ratio = count(change >= 5%) / total
+    big_up_ratio: 0.10          # 10% → ferment
+
+    # New 20-day high ratio (requires high_20d column)
+    new_high_20d_ratio: 0.05      # 5%  → ferment
+    new_high_20d_ratio_high: 0.10 # 10% → climax
+
+  scoring:
+    # Priority (high → low):
+    #   1. Recession  — limit_down > 1% OR ad_ratio < 1.0 OR avg_change < -1%
+    #   2. Climax     — limit_up > 5% OR new_high_20d > 10% OR ad_ratio > 3.0
+    #   3. Ferment    — limit_up > 3% AND big_up > 10% AND new_high_20d > 5%
+    #   4. Launch     — limit_up > 3% AND ad_ratio > 1.5 AND avg_change > 0.5%
+    #   5. Default    — keep previous stage (first run: recession)
+    recession_check:
+      limit_down_ratio: 0.01
+      ad_ratio_min: 1.0
+      avg_change_pct_min: -1.0

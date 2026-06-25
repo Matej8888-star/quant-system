@@ -1,0 +1,7 @@
+# Auto Backtest Engine Configuration
+# 2026-06-17 — date-level price cache (P1 optimization)
+
+price_cache:
+  enabled: false  # default OFF — enable when trading volume > 50 signals/day
+  # 启用条件：单日信号量 > 50 或回测耗时 > 1s
+  # 禁用条件：内存敏感环境或调试阶段

@@ -1,9 +1,10 @@
 """Signal adapters: convert legacy signal formats to unified Signal dataclass."""
 import pandas as pd
+from typing import List
 from stock_monitor.strategy.base import Signal
 
 
-def retreat_to_trades(signals_df: pd.DataFrame, data: dict) -> list[Signal]:
+def retreat_to_trades(signals_df: pd.DataFrame, data: dict) -> List[Signal]:
     """Convert retreat scan results to unified Signal list."""
     result = []
     for _, row in signals_df.iterrows():
@@ -26,7 +27,7 @@ def retreat_to_trades(signals_df: pd.DataFrame, data: dict) -> list[Signal]:
     return result
 
 
-def main_wave_to_trades(wave_signals: list[dict], data: dict) -> list[Signal]:
+def main_wave_to_trades(wave_signals: List[dict], data: dict) -> List[Signal]:
     """Convert main wave scan results to unified Signal list."""
     result = []
     for s in wave_signals:
@@ -48,7 +49,7 @@ def main_wave_to_trades(wave_signals: list[dict], data: dict) -> list[Signal]:
     return result
 
 
-def chan_to_trades(top_picks: list[dict], data: dict) -> list[Signal]:
+def chan_to_trades(top_picks: List[dict], data: dict) -> List[Signal]:
     """Convert Chan screener top picks to unified Signal list."""
     result = []
     for p in top_picks:
@@ -71,7 +72,7 @@ def chan_to_trades(top_picks: list[dict], data: dict) -> list[Signal]:
     return result
 
 
-def fusion_to_trades(fusion_sigs: "pd.DataFrame", data: dict) -> list[Signal]:
+def fusion_to_trades(fusion_sigs: "pd.DataFrame", data: dict) -> List[Signal]:
     """Convert fusion scan results to unified Signal list."""
     result = []
     for _, row in fusion_sigs.iterrows():

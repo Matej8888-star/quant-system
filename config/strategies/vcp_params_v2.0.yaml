@@ -1,0 +1,57 @@
+# VCP Strategy Parameters — Version 2.0
+# All values match current hardcoded defaults in vcp.py
+# enabled: false → uses hardcoded fallback values
+
+strategy: vcp
+version: "2.0"
+enabled: false
+
+prefilter:
+  min_close_price: 5.0        # Penny stock filter (2026-06-12: 10→5)
+  min_avg_volume: 10000       # Minimum 50-bar avg volume (手)
+  min_data_length: 40         # Minimum bars for VCP scan
+
+cup_detection:
+  window_min: 20              # Minimum lookback bars (2026-06-12: 30→20)
+  window_max: 120             # Maximum lookback bars
+  cup_top_not_in_last_n: 3    # Cup top must not be in last N bars
+  drawdown_min: 0.10          # Minimum decline from peak (-10%)
+  drawdown_max: 0.42          # Maximum decline from peak (-42%)
+  round_bottom_tolerance: 1.05 # Round bottom: threshold above trough low
+  w_type_reject_ratio: 1.30   # W-shape: max rebound above trough (2026-06-12: 1.25→1.30)
+  v_type_reject_std_ratio: 0.10 # V-shape: max std deviation / trough (2026-06-12: 0.05→0.10)
+  bottom_volume_ratio: 0.65   # Volume contraction: bottom_vol < cup_vol * ratio
+  bottom_zone_bars: 10        # Bottom zone analysis ± bars
+
+handle_detection:
+  length_min: 10              # Minimum handle bars
+  length_max: 50              # Maximum handle bars
+  max_height_ratio: 1.02      # Handle high ≤ cup_top * ratio
+  min_local_troughs: 2        # Minimum contraction troughs
+  trough_position_ratio: 0.333 # Troughs must be in bottom 1/3 of handle range
+  volume_ratio: 0.80          # Volume shrink: late_vol < early_vol * ratio (2026-06-12: mid-range 0.80)
+
+scoring:
+  cup_quality_weight: 50      # Cup quality dimension weight
+  handle_quality_weight: 30   # Handle quality dimension weight
+  breakout_confirm_weight: 20 # Breakout confirmation weight
+  decline_optimal_min: 0.20   # Optimal decline range lower bound
+  decline_optimal_max: 0.35   # Optimal decline range upper bound
+  decline_upper: 0.45         # Decline scoring upper bound
+  contraction_count_4: 10     # >= 4 contractions → score
+  contraction_count_3: 8      # 3 contractions → score
+  contraction_count_2: 5      # 2 contractions → score
+  price_near_top_0_98: 10     # Price > 98% of cup top → score
+  price_near_top_0_95: 7      # Price > 95% of cup top → score
+  price_near_top_0_92: 4      # Price > 92% of cup top → score
+  price_near_top_0_90: 2      # Price > 90% of cup top → score
+  volume_surge_1_3: 10        # Vol > 1.3x handle avg → score
+  volume_surge_1_1: 7         # Vol > 1.1x handle avg → score
+  volume_surge_0_9: 4         # Vol > 0.9x handle avg → score
+  volume_surge_0_8: 2         # Vol > 0.8x handle avg → score
+
+exit:
+  hard_stop_multiplier: 0.92  # close <= cost * 0.92 → liquidate all (-8%)
+  take_profit_1_multiplier: 1.25 # close >= cost * 1.25 → sell 50% (+25%)
+  take_profit_1_ratio: 0.50     # Sell 50% at first TP
+  trailing_stop_multiplier: 0.85 # close <= peak * 0.85 → liquidate (-15% from peak)

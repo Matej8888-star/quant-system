@@ -8,6 +8,7 @@ Module 6: Stop monitor
 Module 7: Market regime filter
 """
 import numpy as np
+from typing import Optional
 import pandas as pd
 from dataclasses import dataclass
 from collections import defaultdict
@@ -58,7 +59,7 @@ DEFAULT = OneTwoV2Config()
 # ── Module 2: 3D Veto Filter ──
 
 def veto_filter(lu_info: dict, kline: pd.DataFrame,
-                sector_counts: dict, cfg: OneTwoV2Config | None = None) -> tuple[bool, str]:
+                sector_counts: dict, cfg: Optional[OneTwoV2Config] = None) -> tuple[bool, str]:
     """Three-dimensional veto check. Returns (pass, reason)."""
     cfg = cfg or DEFAULT
     close = kline['close'].values
@@ -164,7 +165,7 @@ def compute_factors(lu_info: dict, kline: pd.DataFrame,
     return factors
 
 
-def compute_composite(factors: dict, cfg: OneTwoV2Config | None = None) -> float:
+def compute_composite(factors: dict, cfg: Optional[OneTwoV2Config] = None) -> float:
     """IC-weighted composite signal."""
     cfg = cfg or DEFAULT
     weights = {
@@ -184,7 +185,7 @@ def compute_composite(factors: dict, cfg: OneTwoV2Config | None = None) -> float
 # ── Module 5: Auction Decision ──
 
 def auction_decision(composite: float, gap_pct: float, auction_vol_ratio: float,
-                     cfg: OneTwoV2Config | None = None) -> str:
+                     cfg: Optional[OneTwoV2Config] = None) -> str:
     """Determine entry based on next-day auction."""
     cfg = cfg or DEFAULT
     if composite < cfg.signal_threshold:
@@ -202,7 +203,7 @@ def auction_decision(composite: float, gap_pct: float, auction_vol_ratio: float,
 
 # ── Module 7: Market Regime ──
 
-def market_regime_filter(index_data: pd.DataFrame | None = None,
+def market_regime_filter(index_data: Optional[pd.DataFrame] = None,
                           limit_up_count: int = 0) -> tuple[bool, str]:
     """Check if market conditions favor trading."""
     if index_data is not None:

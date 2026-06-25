@@ -1,0 +1,73 @@
+# Chokepoint Strategy Parameters — Version 2.0
+# All values match current hardcoded defaults in chokepoint.py
+# enabled: false → uses hardcoded fallback values
+
+strategy: chokepoint
+version: "2.0"
+enabled: false
+
+prefilter:
+  min_data_length: 20         # Minimum bars for scan
+  min_close_price: 3.0        # Penny stock filter (ultra-low cap allowed)
+
+scoring:
+  # Gross Margin tiers
+  gross_margin_tier_1: 0.40
+  gross_margin_score_1: 30
+  gross_margin_tier_2: 0.30
+  gross_margin_score_2: 25
+  gross_margin_tier_3: 0.20
+  gross_margin_score_3: 20
+  gross_margin_tier_4: 0.10
+  gross_margin_score_4: 10
+  # Fallback gross margin for financials (naN / zero)
+  gross_margin_fallback: 0.20
+
+  # ROE tiers
+  roe_tier_1: 0.20
+  roe_score_1: 25
+  roe_tier_2: 0.15
+  roe_score_2: 20
+  roe_tier_3: 0.10
+  roe_score_3: 15
+  roe_tier_4: 0.05
+  roe_score_4: 10
+
+  # Revenue Growth tiers
+  revenue_growth_tier_1: 0.30
+  revenue_growth_score_1: 20
+  revenue_growth_tier_2: 0.20
+  revenue_growth_score_2: 15
+  revenue_growth_tier_3: 0.10
+  revenue_growth_score_3: 10
+  revenue_growth_tier_4: 0.0
+  revenue_growth_score_4: 5
+
+  # Industry Rank tiers
+  industry_rank_tier_1: 0.90
+  industry_rank_score_1: 25
+  industry_rank_tier_2: 0.70
+  industry_rank_score_2: 20
+  industry_rank_tier_3: 0.50
+  industry_rank_score_3: 15
+  industry_rank_tier_4: 0.20
+  industry_rank_score_4: 10
+  industry_rank_score_else: 5
+
+ratings:
+  S: 85
+  A: 70
+  B: 55
+  C: 40
+  # Below C = D
+
+safety:
+  tail_pump_threshold: 0.05   # Daily gain > 5% → possible tail pump reject
+  data_stale_days: 5          # Data > N days old → stale
+  stale_rank_relax: 0.05      # Relax industry rank by N pp when stale
+  min_score: 55               # Minimum score for signal generation
+  rigid_net_profit_decline: -0.50  # Net profit growth < -50% → reject
+  rigid_mcap_threshold: 30    # Market cap < 30B → additional checks
+  rigid_revenue_decline: -0.20  # Revenue growth < -20% for micro-cap → reject
+  risk_debt_ratio: 0.80       # Debt ratio > 80% → reject
+  risk_profit_decline: -0.90  # Net profit growth < -90% → reject

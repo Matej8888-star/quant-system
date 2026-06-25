@@ -1,0 +1,25 @@
+# Auction Shadow Mode — promotion auto-evaluation
+# Cumulative signal tracking and promotion eligibility checks.
+# Default: disabled. Enable after shadow mode has accumulated data.
+
+auction_shadow:
+  promotion_auto_eval:
+    enabled: false
+
+    # Minimum number of signals before evaluation (must be >= 20)
+    min_signals: 20
+
+    # Win rate threshold (>= 55%)
+    min_win_rate: 0.55
+
+    # Profit/Loss ratio threshold (>= 1.5)
+    min_pl_ratio: 1.5
+
+    # Maximum single-signal loss (<= -5%, i.e., not worse than -5%)
+    max_single_loss: -0.05
+
+    # Sharpe ratio threshold (>= 0.5)
+    min_sharpe: 0.5
+
+    # Auto-reset cumulative stats after N days without new signals
+    reset_after_idle_days: 60

@@ -6,6 +6,7 @@ Each position goes through these states:
            -> TIME_STOP (max hold reached, all sold)
 """
 import json
+from typing import Dict, List, Optional
 from datetime import datetime
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
@@ -38,7 +39,7 @@ class VCPPosition:
     total_pnl_pct: float = 0.0
 
     def update_daily(self, current_high: float, current_low: float,
-                     current_close: float, days_held: int) -> dict | None:
+                     current_close: float, days_held: int) -> Optional[dict]:
         """Check position state and return action if any.
 
         Returns: {'action': 'sell_t1'|'sell_t2'|'sell_all', 'price': float, 'reason': str}
@@ -104,8 +105,8 @@ class VCPTracker:
     """Manages all active VCP positions."""
 
     def __init__(self):
-        self.positions: dict[str, VCPPosition] = {}
-        self.history: list[dict] = []
+        self.positions: Dict[str, VCPPosition] = {}
+        self.history: List[dict] = []
         self._load()
 
     def _load(self):
@@ -140,7 +141,7 @@ class VCPTracker:
             self.history.append(asdict(pos))
             self._save()
 
-    def update_all(self, quotes: dict[str, dict]) -> list[dict]:
+    def update_all(self, quotes: Dict[str, dict]) -> List[dict]:
         """Update all positions with current quotes. Returns list of actions needed."""
         actions = []
         for code, pos in list(self.positions.items()):
@@ -166,7 +167,7 @@ class VCPTracker:
         self._save()
         return actions
 
-    def get_active_codes(self) -> list[str]:
+    def get_active_codes(self) -> List[str]:
         return list(self.positions.keys())
 
     def get_position_count(self) -> int:

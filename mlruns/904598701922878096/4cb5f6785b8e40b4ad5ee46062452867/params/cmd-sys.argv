@@ -1,1 +1,0 @@
-cli.py train --model lgbm --label LABEL_R5 --horizon 5 --start 2020-01-01 --top_k 20

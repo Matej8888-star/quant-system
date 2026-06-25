@@ -1,5 +1,6 @@
 """一进二 · 评分系统 — multi-factor scoring for 1st-to-2nd board strategy."""
 import numpy as np
+from typing import Optional
 import pandas as pd
 from dataclasses import dataclass
 
@@ -31,8 +32,8 @@ DEFAULT_CONFIG = OneTwoConfig()
 
 
 def score_board_quality(limit_up_info: dict, kline_df: pd.DataFrame,
-                        sector_data: dict | None = None,
-                        cfg: OneTwoConfig | None = None) -> dict:
+                        sector_data: Optional[dict] = None,
+                        cfg: Optional[OneTwoConfig] = None) -> dict:
     """Score a first-board stock for 1-into-2 potential.
 
     Args:
@@ -188,7 +189,7 @@ def score_board_quality(limit_up_info: dict, kline_df: pd.DataFrame,
 
 def check_next_day_entry(score_result: dict, next_day_open: float,
                          prev_close: float, next_day_volume: float,
-                         cfg: OneTwoConfig | None = None) -> dict | None:
+                         cfg: Optional[OneTwoConfig] = None) -> Optional[dict]:
     """Check next-day auction conditions for entry.
 
     Returns: {entry_price, position_pct, entry_type} or None if skip.

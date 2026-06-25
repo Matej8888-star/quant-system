@@ -4,6 +4,7 @@ Core: Stock hits limit-up (dragon), pulls back on shrinking volume (retreat),
 finds support, then recovers (return). Grid-optimized v2.0.
 """
 import numpy as np
+from typing import Optional
 import pandas as pd
 from dataclasses import dataclass
 
@@ -42,7 +43,7 @@ class RetreatConfig:
 DEFAULT_RETREAT_CONFIG = RetreatConfig()
 
 
-def has_recent_limit_up(df: pd.DataFrame, cfg: RetreatConfig | None = None) -> dict | None:
+def has_recent_limit_up(df: pd.DataFrame, cfg: Optional[RetreatConfig] = None) -> Optional[dict]:
     """Check if stock had a limit-up board in recent days."""
     cfg = cfg or DEFAULT_RETREAT_CONFIG
     n = len(df)
@@ -71,7 +72,7 @@ def has_recent_limit_up(df: pd.DataFrame, cfg: RetreatConfig | None = None) -> d
 
 
 def check_retreat_pullback(df: pd.DataFrame, limit_up: dict,
-                            cfg: RetreatConfig | None = None) -> dict | None:
+                            cfg: Optional[RetreatConfig] = None) -> Optional[dict]:
     """Check if stock has pulled back after limit-up with proper volume/price pattern."""
     cfg = cfg or DEFAULT_RETREAT_CONFIG
     n = len(df)
@@ -134,7 +135,7 @@ def check_retreat_pullback(df: pd.DataFrame, limit_up: dict,
     }
 
 
-def detect_retreat_signal(df: pd.DataFrame, cfg: RetreatConfig | None = None) -> dict | None:
+def detect_retreat_signal(df: pd.DataFrame, cfg: Optional[RetreatConfig] = None) -> Optional[dict]:
     """Full retreat signal detection."""
     cfg = cfg or DEFAULT_RETREAT_CONFIG
 

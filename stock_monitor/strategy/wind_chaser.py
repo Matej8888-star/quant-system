@@ -12,6 +12,7 @@ Data sources:
   - Technical: MA20 pullback, volume contraction, RSI oversold bounce
 """
 import numpy as np
+from typing import Dict, List, Optional
 import pandas as pd
 from dataclasses import dataclass
 from collections import defaultdict
@@ -51,8 +52,8 @@ class WindChaserConfig:
 DEFAULT_CONFIG = WindChaserConfig()
 
 
-def compute_sector_momentum(data: dict[str, pd.DataFrame], meta: dict,
-                             lookback: int = 5) -> dict[str, float]:
+def compute_sector_momentum(data: Dict[str, pd.DataFrame], meta: dict,
+                             lookback: int = 5) -> Dict[str, float]:
     """Compute sector average returns over lookback days."""
     sector_rets = defaultdict(list)
     for code, df in data.items():
@@ -71,7 +72,7 @@ def compute_sector_momentum(data: dict[str, pd.DataFrame], meta: dict,
     return sector_avg
 
 
-def compute_sentiment(data: dict[str, pd.DataFrame]) -> dict:
+def compute_sentiment(data: Dict[str, pd.DataFrame]) -> dict:
     """Compute market sentiment indicators from daily data."""
     limit_ups = 0
     up_count = 0
@@ -113,8 +114,8 @@ def compute_sentiment(data: dict[str, pd.DataFrame]) -> dict:
     }
 
 
-def select_stocks_in_sector(sector: str, data: dict[str, pd.DataFrame],
-                            meta: dict, cfg: WindChaserConfig | None = None) -> list[dict]:
+def select_stocks_in_sector(sector: str, data: Dict[str, pd.DataFrame],
+                            meta: dict, cfg: Optional[WindChaserConfig] = None) -> List[dict]:
     """Select the best stocks within a hot sector based on technical setup."""
     cfg = cfg or DEFAULT_CONFIG
     picks = []
@@ -201,8 +202,8 @@ def _compute_rsi(close, period=14):
     return 100 - 100 / (1 + avg_gain / avg_loss)
 
 
-def generate_signals(data: dict[str, pd.DataFrame], meta: dict,
-                     cfg: WindChaserConfig | None = None) -> list[dict]:
+def generate_signals(data: Dict[str, pd.DataFrame], meta: dict,
+                     cfg: Optional[WindChaserConfig] = None) -> List[dict]:
     """Full wind-chaser signal generation pipeline."""
     cfg = cfg or DEFAULT_CONFIG
 

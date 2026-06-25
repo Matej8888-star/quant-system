@@ -1,0 +1,30 @@
+# ============================================================
+# 本地环境配置模板
+# 复制为 config/local.yaml 并填入本机实际值
+# config/local.yaml 已在 .gitignore 中，不会提交
+# ============================================================
+
+# --- 运行平台: windows / darwin ---
+platform: windows
+
+# --- 数据库连接 ---
+# Windows: 直连本地 PostgreSQL
+# Mac: 通过 LAN 连接台式机 PostgreSQL
+database:
+  host: 127.0.0.1        # Mac: 改为台式机 LAN IP
+  port: 5432
+  dbname: stock_monitor
+  user: stock_user
+  password: ${PG_PASSWORD}
+
+# --- 数据路径 (仅 Windows 台式机有效) ---
+data_paths:
+  qmt_1d: "E:\\quant_data\\raw\\1d"
+  qmt_1m: "E:\\quant_data\\raw\\1m"
+  history: "D:\\stock-monitor\\data\\history"
+
+# --- QMT (仅 Windows 台式机有效) ---
+qmt:
+  enabled: true           # Mac: false
+  path: "D:\\国金证券QMT交易端\\bin.x64"
+  data_port: 58610

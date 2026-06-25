@@ -1,0 +1,16 @@
+# Health Check Configuration
+# 2026-06-17 — boot-time system health check + Feishu alerting
+
+health_check:
+  enabled: true          # 默认关闭，手动开启
+  run_at_startup: true     # 开机自动运行
+  alert_on_pass: false     # 正常时是否推送（false=只报异常）
+  feishu_webhook: "https://open.feishu.cn/open-apis/bot/v2/hook/a1a0f54b-e873-40f6-9dcd-1ab915912096"
+  check_items:
+    - task_scheduler
+    - qmt_process
+    - data_freshness
+    - feishu_connectivity
+  data_freshness:
+    max_lag_days: 1        # 数据滞后超过此天数 → WARNING
+    critical_lag_days: 3   # 数据滞后超过此天数 → CRITICAL

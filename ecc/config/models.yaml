@@ -1,0 +1,33 @@
+default_router: hermes
+
+models:
+  hermes:
+    type: local
+    command: "hermes run --task {task}"
+    capabilities: [task-splitting, routing, memory]
+
+  claude-code:
+    type: local
+    command: "claude-code --prompt {prompt}"
+    capabilities: [complex-logic, architecture, strategy, risk]
+
+  codex:
+    type: local
+    command: "codex --prompt {prompt}"
+    capabilities: [unit-test, syntax-conversion, scripting, formatting]
+
+routing_rules:
+  - task_type: strategy-logic
+    model: claude-code
+  - task_type: unit-test
+    model: codex
+  - task_type: syntax-conversion
+    model: codex
+  - task_type: architecture
+    model: claude-code
+  - task_type: scripting
+    model: codex
+  - task_type: risk-review
+    model: claude-code
+  - task_type: report-generation
+    model: claude-code

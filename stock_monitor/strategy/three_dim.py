@@ -9,6 +9,7 @@ Core logic translated from the strategy manual:
 """
 
 import numpy as np
+from typing import Dict, Optional
 import pandas as pd
 from dataclasses import dataclass, field
 
@@ -69,7 +70,7 @@ DEFAULT_CONFIG = ThreeDimConfig()
 # Box Detection
 # ═══════════════════════════════════════════════════
 
-def detect_box(df: pd.DataFrame, cfg: ThreeDimConfig | None = None) -> dict | None:
+def detect_box(df: pd.DataFrame, cfg: Optional[ThreeDimConfig] = None) -> Optional[dict]:
     """Detect the most recent valid consolidation box.
 
     Scans the last `box_period` bars for a sideways range with:
@@ -133,7 +134,7 @@ def detect_box(df: pd.DataFrame, cfg: ThreeDimConfig | None = None) -> dict | No
 # Breakout Detection
 # ═══════════════════════════════════════════════════
 
-def check_breakout(df: pd.DataFrame, box: dict, cfg: ThreeDimConfig | None = None) -> dict | None:
+def check_breakout(df: pd.DataFrame, box: dict, cfg: Optional[ThreeDimConfig] = None) -> Optional[dict]:
     """Check if the latest bar confirms a breakout from the box."""
     cfg = cfg or DEFAULT_CONFIG
     n = len(df)
@@ -245,7 +246,7 @@ def score_technical(box: dict, breakout: dict) -> dict:
     return {"sub_scores": scores, "total": total}
 
 
-def score_sentiment(data: dict[str, pd.DataFrame] | None = None) -> dict:
+def score_sentiment(data: Dict[str, pd.DataFrame] | None = None) -> dict:
     """Sentiment scoring (0-20) — estimated from available data.
 
     Uses daily return distribution as proxy for market breadth:
@@ -312,7 +313,7 @@ def score_sentiment(data: dict[str, pd.DataFrame] | None = None) -> dict:
     return {"sub_scores": scores, "total": min(20, total)}
 
 
-def score_sector(code: str, data: dict[str, pd.DataFrame]) -> dict:
+def score_sector(code: str, data: Dict[str, pd.DataFrame]) -> dict:
     """Sector scoring (0-15) — rank by sector avg return.
 
     Without real industry data during backtest, use simple ranking:
@@ -344,7 +345,7 @@ def score_sector(code: str, data: dict[str, pd.DataFrame]) -> dict:
     return {"sub_scores": {"rank_pct": round(pct, 1), "score": score}, "total": score}
 
 
-def score_market(data: dict[str, pd.DataFrame] | None = None) -> dict:
+def score_market(data: Dict[str, pd.DataFrame] | None = None) -> dict:
     """Market scoring (0-15) — proxy Shanghai Composite vs MA20.
 
     Without real index data, use median stock position vs MA20 as proxy.
@@ -383,7 +384,7 @@ def score_market(data: dict[str, pd.DataFrame] | None = None) -> dict:
     return {"sub_scores": {"above_ma20_ratio": round(ma20_ratio, 2), "avg_ret_5d": round(float(avg_ret_5d), 2)}, "total": score}
 
 
-def compute_4d_score(code: str, box: dict, breakout: dict, data: dict[str, pd.DataFrame]) -> dict:
+def compute_4d_score(code: str, box: dict, breakout: dict, data: Dict[str, pd.DataFrame]) -> dict:
     """Compute full 4D composite score (0-100)."""
     tech = score_technical(box, breakout)
     sentiment = score_sentiment(data)
@@ -407,7 +408,7 @@ def compute_4d_score(code: str, box: dict, breakout: dict, data: dict[str, pd.Da
 # ═══════════════════════════════════════════════════
 
 def check_pullback(df: pd.DataFrame, breakout_price: float, box_high: float,
-                   cfg: ThreeDimConfig | None = None) -> dict | None:
+                   cfg: Optional[ThreeDimConfig] = None) -> Optional[dict]:
     """Check if price has pulled back to buy zone (within breakout + 1-7 days).
 
     Returns pullback quality assessment or None if no valid pullback.
@@ -457,7 +458,7 @@ def check_pullback(df: pd.DataFrame, breakout_price: float, box_high: float,
 # Sentiment-based Position Adjustment
 # ═══════════════════════════════════════════════════
 
-def compute_sentiment_adj(data: dict[str, pd.DataFrame]) -> tuple[float, float]:
+def compute_sentiment_adj(data: Dict[str, pd.DataFrame]) -> tuple[float, float]:
     """Compute sentiment index and position multiplier.
 
     Returns (sentiment_score, position_multiplier).
@@ -527,8 +528,8 @@ def compute_sentiment_adj(data: dict[str, pd.DataFrame]) -> tuple[float, float]:
 # Main Signal Generator
 # ═══════════════════════════════════════════════════
 
-def generate_signal(code: str, df: pd.DataFrame, full_data: dict[str, pd.DataFrame],
-                    cfg: ThreeDimConfig | None = None) -> dict | None:
+def generate_signal(code: str, df: pd.DataFrame, full_data: Dict[str, pd.DataFrame],
+                    cfg: Optional[ThreeDimConfig] = None) -> Optional[dict]:
     """Generate a complete 3D resonance signal for a stock.
 
     Returns full signal dict or None if conditions not met.
@@ -588,7 +589,7 @@ def generate_signal(code: str, df: pd.DataFrame, full_data: dict[str, pd.DataFra
 # Pyramid (加仓) Logic
 # ═══════════════════════════════════════════════════
 
-def check_pyramid1(df: pd.DataFrame, entry_price: float, cfg: ThreeDimConfig | None = None) -> dict | None:
+def check_pyramid1(df: pd.DataFrame, entry_price: float, cfg: Optional[ThreeDimConfig] = None) -> Optional[dict]:
     """Check level-1 pyramid: MA pullback add.
 
     Returns {add_ratio, add_price} or None.
@@ -618,7 +619,7 @@ def check_pyramid1(df: pd.DataFrame, entry_price: float, cfg: ThreeDimConfig | N
     return {"add_ratio": cfg.pyramid1_ratio, "add_price": round(float(current), 3), "type": "ma_pullback"}
 
 
-def check_pyramid2(df: pd.DataFrame, entry_price: float, cfg: ThreeDimConfig | None = None) -> dict | None:
+def check_pyramid2(df: pd.DataFrame, entry_price: float, cfg: Optional[ThreeDimConfig] = None) -> Optional[dict]:
     """Check level-2 pyramid: trend confirmed add.
 
     Returns {add_ratio, add_price} or None.

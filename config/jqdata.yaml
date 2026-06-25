@@ -1,0 +1,4 @@
+﻿jqdata:
+  enabled: true
+  username: "15801688801"
+  password: ""  # migrated to env var JQDATA_PASSWORD
